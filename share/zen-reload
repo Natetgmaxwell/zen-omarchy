@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+
+# Omarchy · push the rendered Zen chrome theme into running Zen windows so
+# `omarchy theme set` restyles Zen live without a restart.
+#
+# Registered as an AGENT_SHEET scoped to chrome://browser/content/, which
+# outranks the startup userChrome.css sheet and cannot leak into web pages.
+
+set -u
+
+css_file="${ZEN_USERCHROME_CSS:-$HOME/.local/state/omarchy/current/theme/zen-userchrome.css}"
+[[ -r $css_file ]] || exit 0
+
+python3 - "$css_file" <<'PY' 2>/dev/null || true
+import json, os, socket, sys
+
+try:
+    css = open(sys.argv[1], encoding="utf-8").read()
+except OSError:
+    sys.exit(0)
+if not css.strip():
+    sys.exit(0)
+
+SCRIPT = r"""
+const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+const AGENT = Ci.nsIStyleSheetService.AGENT_SHEET;
+const css = '@-moz-document url("chrome://browser/content/browser.xhtml") {\n' + arguments[0] + '\n}';
+const prev = Services.__omarchyZenLiveSheet;
+if (prev) {
+  for (const type of [AGENT, Ci.nsIStyleSheetService.USER_SHEET]) {
+    try { sss.unregisterSheet(Services.io.newURI(prev), type); } catch (e) {}
+  }
+}
+const uri = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
+sss.loadAndRegisterSheet(uri, AGENT);
+Services.__omarchyZenLiveSheet = uri.spec;
+return "ok";
+"""
+
+def recv(sock):
+    head = b""
+    while not head.endswith(b":"):
+        c = sock.recv(1)
+        if not c:
+            raise EOFError
+        head += c
+    n = int(head[:-1])
+    data = b""
+    while len(data) < n:
+        chunk = sock.recv(n - len(data))
+        if not chunk:
+            raise EOFError
+        data += chunk
+    return json.loads(data)
+
+def send(sock, msg):
+    data = json.dumps(msg, separators=(",", ":")).encode()
+    sock.sendall(str(len(data)).encode() + b":" + data)
+
+try:
+    sock = socket.create_connection(
+        ("127.0.0.1", int(os.environ.get("OMARCHY_ZEN_MARIONETTE_PORT", "2828"))),
+        timeout=1.5,
+    )
+except OSError:
+    sys.exit(0)
+
+sock.settimeout(5)
+try:
+    recv(sock)
+    send(sock, [0, 1, "WebDriver:NewSession", {"capabilities": {}}])
+    if recv(sock)[2] is not None:
+        sys.exit(0)
+    send(sock, [0, 2, "Marionette:SetContext", {"value": "chrome"}])
+    if recv(sock)[2] is not None:
+        sys.exit(0)
+    send(sock, [0, 3, "WebDriver:ExecuteScript", {"script": SCRIPT, "args": [css]}])
+    if recv(sock)[2] is not None:
+        sys.exit(1)
+    try:
+        send(sock, [0, 4, "WebDriver:DeleteSession", {}])
+        recv(sock)
+    except Exception:
+        pass
+finally:
+    sock.close()
+PY

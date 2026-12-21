@@ -1,0 +1,29 @@
+
+// ---- Zen Omarchy fork defaults ----
+// Command palette: click or Ctrl+L opens the centered Omarchy command bar.
+pref("zen.urlbar.behavior", "float");
+pref("zen.urlbar.show-domain-only-in-sidebar", true);
+
+// Simplicity: new tabs are keyboard-only. No row, no button.
+pref("zen.tabs.show-newtab-vertical", false);
+pref("zen.view.show-newtab-button-top", false);
+pref("zen.view.show-clear-tabs-button", false);
+
+// Flat, opaque Omarchy chrome.
+pref("zen.view.window.scheme", 0);
+pref("zen.theme.acrylic-sidebar", false);
+pref("zen.theme.acrylic-urlbar", false);
+pref("zen.widget.linux.transparency", false);
+pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+
+// Skip onboarding noise.
+pref("zen.welcome-screen.seen", true);
+pref("browser.aboutwelcome.enabled", false);
+
+// Keyboard-first tab switching and a quiet new tab.
+pref("browser.ctrlTab.sortByRecentlyUsed", true);
+pref("browser.newtabpage.activity-stream.showSponsored", false);
+pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", false);
+pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false);
+pref("browser.newtabpage.activity-stream.unifiedAds.adsFeed.enabled", false);
