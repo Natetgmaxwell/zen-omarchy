@@ -15,6 +15,22 @@ mouse-heavy browser chrome with an Omarchy-native layer:
 - **Flat rail layout.** Workspace switcher, two-column pinned-tile shelf, crisp
   monospaced metadata, framed web content on an ink gutter.
 
+
+## Design language (from Omarchy's shell)
+
+The chrome follows the tokens Omarchy's own shell uses in `Commons/Style.qml`,
+`Commons/Color.qml`, and `default/themed/shell.toml.tpl`:
+
+- **One monospace family** for the whole UI (bar, launcher, menus, tabs), ligatures off.
+- **Type scale:** 10px bold tracked captions, 11px small labels, 12px body, 13–14px titles.
+- **Spacing scale:** 4px base with 6/8/10/12px gaps; 10px rail inset, 6px tile gap.
+- **Control states:** 4% idle, 8% hover, 18% selected, 20% pressed foreground fills;
+  1px normal borders, accent left rails, no shadows, no rounding.
+- **Surfaces:** sidebar = lifted Omarchy bar surface; canvas/gutter = deep background;
+  popups = 95%-opaque background with a 2px gradient active border.
+- **Motion:** 140ms `cubic-bezier(0.23, 1, 0.32, 1)` ease-out.
+- **Focus:** page framed in a 10px gutter with hairline edge and accent corner ticks.
+
 ## Install
 
 ```bash

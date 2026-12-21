@@ -5,7 +5,7 @@
    The rendered copy is symlinked into the Zen profile as chrome/userChrome.css.
    ========================================================================== */
 
-/* 1. Palette — every colour comes from the active Omarchy theme */
+/* 1. Omarchy palette — monospace UI, control fills and spacing from the shell */
 :root {
   --om-bg:           {{ background }} !important;
   --om-bg-deep:      {{ darker_background }} !important;
@@ -14,64 +14,40 @@
   --om-fg-bright:    {{ bright_foreground }} !important;
   --om-fg-muted:     {{ muted }} !important;
   --om-accent:       {{ accent }} !important;
+  --om-blue:         {{ blue }} !important;
   --om-selection:    {{ selection }} !important;
   --om-selection-fg: {{ selection_foreground }} !important;
-  /* Typography — UI text stays crisp; mono marks Omarchy's status/header
-  language and resolves through fontconfig to the active Omarchy font. */
-  --om-font-ui:   "Adwaita Sans", "Liberation Sans", "Noto Sans", system-ui, sans-serif !important;
-  --om-font-mono: monospace !important;
-  /* Surfaces & derived tones (Sumi: ink, lifted panel, hairline) */
-  --om-surface:      color-mix(in srgb, var(--om-bg-lift) 74%, var(--om-bg)) !important;
-  --om-surface-2:    color-mix(in srgb, var(--om-fg) 6%, var(--om-surface)) !important;
-  --om-menu-bg:      color-mix(in srgb, var(--om-bg) 78%, var(--om-bg-lift)) !important;
-  --om-field-bg:     color-mix(in srgb, var(--om-bg-lift) 88%, var(--om-fg)) !important;
-  --om-field-bg-hover: color-mix(in srgb, var(--om-bg-lift) 84%, var(--om-fg)) !important;
-  --om-selected-bg:  color-mix(in srgb, var(--om-accent) 16%, var(--om-bg-lift)) !important;
-  --om-fg-dim:       color-mix(in srgb, var(--om-fg) 80%, var(--om-bg)) !important;
-  /* Omarchy control language (mirrors shell.toml [controls]) */
-  --om-fill:        color-mix(in srgb, var(--om-fg) 5%, transparent) !important;
-  --om-fill-hover:  color-mix(in srgb, var(--om-fg) 10%, transparent) !important;
-  --om-fill-active: color-mix(in srgb, var(--om-fg) 16%, transparent) !important;
-  --om-line:        color-mix(in srgb, var(--om-accent) 32%, transparent) !important;
-  --om-line-soft:   color-mix(in srgb, var(--om-accent) 16%, transparent) !important;
-  --om-line-strong: color-mix(in srgb, var(--om-accent) 52%, transparent) !important;
-  --om-ease:        110ms ease !important;
+
+  /* Omarchy UI is monospace: bar, launcher, menus, controls. */
+  --om-font-ui:   monospace !important;
+
+  /* Omarchy surfaces ([bar], [popups], [tooltip] in shell.toml) */
+  --om-surface:      var(--om-bg-lift) !important;
+  --om-surface-2:    color-mix(in srgb, var(--om-fg) 6%, var(--om-bg-lift)) !important;
+  --om-menu-bg:      color-mix(in srgb, var(--om-bg) 95%, transparent) !important;
+  --om-selected-bg:  color-mix(in srgb, var(--om-accent) 18%, var(--om-bg-lift)) !important;
+  --om-fg-dim:       color-mix(in srgb, var(--om-fg) 78%, var(--om-bg-lift)) !important;
+
+  /* Omarchy [controls] state tokens: 4 / 8 / 18 / 22 % fills */
+  --om-field-bg:       color-mix(in srgb, var(--om-fg) 4%, transparent) !important;
+  --om-field-bg-hover: color-mix(in srgb, var(--om-fg) 8%, transparent) !important;
+  --om-fill:           color-mix(in srgb, var(--om-fg) 4%, transparent) !important;
+  --om-fill-hover:     color-mix(in srgb, var(--om-fg) 8%, transparent) !important;
+  --om-fill-active:    color-mix(in srgb, var(--om-fg) 20%, transparent) !important;
+
+  /* Hairlines are foreground-alpha like PanelSeparator (0.12). */
+  --om-line-soft:   color-mix(in srgb, var(--om-fg) 12%, transparent) !important;
+  --om-line:        color-mix(in srgb, var(--om-fg) 26%, transparent) !important;
+  --om-line-strong: color-mix(in srgb, var(--om-accent) 60%, transparent) !important;
+  --om-edge:       color-mix(in srgb, var(--om-accent) 30%, transparent) !important;
+  --om-ease:        140ms cubic-bezier(0.23, 1, 0.32, 1) !important;
 }
 
-/* 2. Type — readable UI sans with Omarchy's monospace for headers and URLs */
-:root, :root * { font-family: var(--om-font-ui) !important; }
-
-.zen-current-workspace-indicator,
-.zen-current-workspace-indicator-name,
-.zen-workspace-pinned-tabs-section::before,
-.zen-workspace-pinned-tabs-section::after,
-#zen-sidebar-foot-buttons::before,
-#zen-sidebar-foot-buttons::after,
-#urlbar .urlbar-input,
-.urlbarView-url,
-.urlbarView-shortcutContent,
-.urlbarView-title-separator,
-#urlbar-label-box,
-#urlbar-search-mode-indicator,
-#zen-site-search-hint kbd,
-.zen-tab-sublabel,
-findbar .findbar-textbox,
-.zen-library-visit-url,
-.urlbarView-action,
-.urlbarView-prettyName,
-.urlbarView-tabGroup,
-.zen-workspace-scroll-to-tab,
-#statuspanel-label,
-#library-button-badge,
-.subviewbutton-shortcut,
-.subviewbutton .shortcut-label,
-.subviewbutton .subviewbutton-shortcut,
-.subviewbutton[shortcut]::after,
-menuitem .menu-accel,
-menuitem .menu-accel-container,
-menu .menu-accel,
-#nav-bar #urlbar-container::after {
-  font-family: var(--om-font-mono) !important;
+/* 2. Type — one monospace family for the whole chrome, ligatures off */
+:root, :root * {
+  font-family: var(--om-font-ui) !important;
+  font-variant-ligatures: none !important;
+  font-feature-settings: "calt" 0, "liga" 0 !important;
 }
 
 /* 3. Geometry — Omarchy's desktop is square, flat and shadowless */
@@ -315,45 +291,61 @@ zen-workspace {
 /* Sidebar — a single lifted rail with a crisp accent hairline edge */
 #navigator-toolbox {
   background-color: var(--om-surface) !important;
-  border-inline-end: 1px solid var(--om-line) !important;
+  border-inline-end: 1px solid var(--om-edge) !important;
   box-shadow: none !important;
   counter-reset: om-tabs !important;
 }
-:root[zen-right-side="true"] #navigator-toolbox { border-inline-end: 0 !important; border-inline-start: 1px solid var(--om-line) !important; }
+:root[zen-right-side="true"] #navigator-toolbox { border-inline-end: 0 !important; border-inline-start: 1px solid var(--om-edge) !important; }
 #nav-bar { background-color: transparent !important; }
 /* Let the toolbox border be the only visible seam; the splitter stays a
    wide invisible grab target with a quiet accent flash on hover. */
 #zen-sidebar-splitter { background-color: transparent !important; transition: background-color var(--om-ease) !important; }
-#zen-sidebar-splitter:hover { background-color: var(--om-line) !important; }
+#zen-sidebar-splitter:hover { background-color: var(--om-edge) !important; }
 #zen-appcontent-navbar-container { background-color: var(--om-surface) !important; border-bottom: 1px solid var(--om-line-soft) !important; }
 
 /* Content — the page sits in a square frame on a deep ink gutter */
 #zen-appcontent-wrapper { background-color: var(--om-bg-deep) !important; }
-#zen-tabbox-wrapper { margin: 8px !important; }
+#zen-tabbox-wrapper { position: relative !important; margin: 10px !important; }
+#zen-tabbox-wrapper::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 10 !important;
+  pointer-events: none !important;
+  background:
+    linear-gradient(var(--om-accent), var(--om-accent)) left top / 12px 1px no-repeat,
+    linear-gradient(var(--om-accent), var(--om-accent)) left top / 1px 12px no-repeat,
+    linear-gradient(var(--om-accent), var(--om-accent)) right bottom / 12px 1px no-repeat,
+    linear-gradient(var(--om-accent), var(--om-accent)) right bottom / 1px 12px no-repeat !important;
+  opacity: 0.85 !important;
+  transition: opacity var(--om-ease) !important;
+}
+:root:has(#urlbar[breakout-extend]) #zen-tabbox-wrapper::after { opacity: 0.18 !important; }
 :root[inDOMFullscreen] #zen-tabbox-wrapper, :root[sizemode="fullscreen"] #zen-tabbox-wrapper { margin: 0 !important; }
+:root[inDOMFullscreen] #zen-tabbox-wrapper::after, :root[sizemode="fullscreen"] #zen-tabbox-wrapper::after { display: none !important; }
 #tabbrowser-tabpanels { background-color: transparent !important; }
 .browserSidebarContainer:not(.zen-glance-overlay) {
   box-shadow: none !important;
   background-color: var(--om-bg) !important;
-  outline: 1px solid var(--om-line) !important;
+  outline: 1px solid var(--om-edge) !important;
   outline-offset: -1px !important;
 }
 :root[inDOMFullscreen] .browserSidebarContainer, :root[sizemode="fullscreen"] .browserSidebarContainer { outline: none !important; }
 .browserSidebarContainer:not(.zen-glance-overlay) > .browserContainer, .browserSidebarContainer:not(.zen-glance-overlay) > browser { box-shadow: none !important; }
 
-/* 7. Command deck — calm toolbar strip and a lifted omnibox */
+/* 7. Command deck — 28px Omarchy controls on a 4px rhythm */
 #zen-sidebar-top-buttons {
-  --zen-toolbar-height: 40px !important;
-  height: 40px !important;
-  min-height: 40px !important;
-  max-height: 40px !important;
-  flex: 0 0 40px !important;
+  --zen-toolbar-height: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  flex: 0 0 36px !important;
   margin: 0 !important;
-  padding: 0 1px !important;
+  padding: 0 5px !important;
   align-items: center !important;
   justify-content: flex-start !important;
 }
-#zen-sidebar-top-buttons-customization-target { gap: 1px !important; align-items: center !important; }
+#zen-sidebar-top-buttons-customization-target { gap: 2px !important; align-items: center !important; }
 #zen-sidebar-top-buttons .toolbarbutton-1,
 #zen-sidebar-top-buttons-customization-target > .toolbarbutton-1,
 #nav-bar .toolbarbutton-1 {
@@ -363,14 +355,17 @@ zen-workspace {
   min-height: 28px !important;
   margin: 0 !important;
   padding: 0 !important;
+  box-sizing: border-box !important;
+  border: 1px solid transparent !important;
   color: var(--om-fg-muted) !important;
   fill: currentColor !important;
-  transition: background-color var(--om-ease), color var(--om-ease) !important;
+  transition: background-color var(--om-ease), border-color var(--om-ease), color var(--om-ease) !important;
 }
 #zen-sidebar-top-buttons .toolbarbutton-1:hover,
 #zen-sidebar-top-buttons-customization-target > .toolbarbutton-1:hover,
 #nav-bar .toolbarbutton-1:hover {
   background-color: var(--om-fill-hover) !important;
+  border-color: var(--om-line) !important;
   color: var(--om-fg-bright) !important;
 }
 #zen-sidebar-top-buttons .toolbarbutton-1:active,
@@ -382,33 +377,32 @@ zen-workspace {
 #zen-sidebar-top-buttons .toolbarbutton-1:is([open], [checked], [panelopen]),
 #zen-sidebar-top-buttons-customization-target > .toolbarbutton-1:is([open], [checked], [panelopen]) {
   background-color: var(--om-selected-bg) !important;
+  border-color: var(--om-line) !important;
   color: var(--om-accent) !important;
 }
 #zen-sidebar-top-buttons toolbarbutton .toolbarbutton-icon,
 #zen-sidebar-top-buttons .toolbarbutton-badge-stack,
-#nav-bar toolbarbutton .toolbarbutton-icon {
-  color: inherit !important;
-  fill: currentColor !important;
-}
-/* The empty flex spacer becomes a quiet instrument hairline */
+#nav-bar toolbarbutton .toolbarbutton-icon { color: inherit !important; fill: currentColor !important; }
+#zen-sidebar-top-buttons-customization-target > toolbarbutton:not([disabled="true"]):not(#stop-reload-button) { color: var(--om-fg) !important; }
+#zen-sidebar-top-buttons-customization-target > toolbarbutton[disabled="true"] { color: var(--om-fg-muted) !important; opacity: 0.45 !important; }
+#zen-sidebar-top-buttons-customization-target > #stop-reload-button > toolbarbutton:not([disabled="true"]) { color: var(--om-fg) !important; }
 #zen-sidebar-top-buttons-separator {
   height: 1px !important;
   min-height: 1px !important;
   margin: 0 8px !important;
   align-self: center !important;
   background-color: var(--om-line-soft) !important;
-  opacity: 0.7 !important;
   pointer-events: none !important;
 }
 
 #nav-bar {
-  --zen-toolbar-height: 44px !important;
+  --zen-toolbar-height: 42px !important;
   position: relative !important;
-  height: 44px !important;
-  min-height: 44px !important;
-  max-height: 44px !important;
-  flex: 0 0 44px !important;
-  padding: 0 0 6px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  flex: 0 0 42px !important;
+  padding: 0 4px 6px !important;
 }
 #nav-bar::after {
   content: "" !important;
@@ -420,19 +414,19 @@ zen-workspace {
   background-color: var(--om-line-soft) !important;
   pointer-events: none !important;
 }
-#nav-bar #urlbar-container:has(#urlbar:not([breakout-extend])) { height: 38px !important; min-height: 38px !important; max-height: 38px !important; }
-#urlbar:not([breakout-extend]) { height: 38px !important; --urlbar-height: 36px !important; --urlbar-container-height: 38px !important; }
+#nav-bar #urlbar-container:has(#urlbar:not([breakout-extend])) { height: 34px !important; min-height: 34px !important; max-height: 34px !important; }
+#urlbar:not([breakout-extend]) { height: 34px !important; --urlbar-height: 32px !important; --urlbar-container-height: 34px !important; }
 
 /* 8. Workspace bar — a real space switcher, not a floating word */
 .zen-current-workspace-indicator {
-  --zen-workspace-indicator-height: 44px !important;
-  height: 44px !important;
-  min-height: 44px !important;
-  max-height: 44px !important;
-  padding: 0 10px 0 12px !important;
+  --zen-workspace-indicator-height: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  padding: 0 8px 0 12px !important;
   gap: 10px !important;
   color: var(--om-accent) !important;
-  border-bottom: 1px solid var(--om-line) !important;
+  border-bottom: 1px solid var(--om-line-soft) !important;
   transition: background-color var(--om-ease) !important;
 }
 .zen-current-workspace-indicator::before {
@@ -451,44 +445,46 @@ zen-workspace {
   height: 20px !important;
   min-width: 20px !important;
   margin: 0 !important;
-  background-color: var(--om-selected-bg) !important;
+  box-sizing: border-box !important;
+  background-color: var(--om-fill) !important;
   border: 1px solid var(--om-line) !important;
   color: var(--om-accent) !important;
   -moz-context-properties: fill, fill-opacity !important;
+  transition: background-color var(--om-ease), border-color var(--om-ease) !important;
+}
+.zen-current-workspace-indicator:hover .zen-current-workspace-indicator-stack {
+  background-color: var(--om-fill-hover) !important;
+  border-color: var(--om-line-strong) !important;
 }
 .zen-current-workspace-indicator-chevron {
   display: flex !important;
   opacity: 1 !important;
-  width: 12px !important;
-  height: 12px !important;
+  width: 11px !important;
+  height: 11px !important;
   padding: 0 !important;
   margin: 0 !important;
   fill: currentColor !important;
   fill-opacity: 1 !important;
   -moz-context-properties: fill, fill-opacity !important;
 }
-.zen-current-workspace-indicator-stack:has(.zen-current-workspace-indicator-icon:not([no-icon="true"])) .zen-current-workspace-indicator-chevron {
-  display: none !important;
-}
+.zen-current-workspace-indicator-stack:has(.zen-current-workspace-indicator-icon:not([no-icon="true"])) .zen-current-workspace-indicator-chevron { display: none !important; }
 .zen-current-workspace-indicator-name {
   color: var(--om-accent) !important;
   opacity: 1 !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
   line-height: 1 !important;
-  letter-spacing: 0.12em !important;
+  letter-spacing: 0.14em !important;
   text-transform: uppercase !important;
 }
 .zen-current-workspace-indicator:hover .zen-current-workspace-indicator-name,
-.zen-current-workspace-indicator[open="true"] .zen-current-workspace-indicator-name {
-  color: var(--om-fg-bright) !important;
-}
+.zen-current-workspace-indicator[open="true"] .zen-current-workspace-indicator-name { color: var(--om-fg-bright) !important; }
 .zen-current-workspace-indicator-icon { color: var(--om-accent) !important; fill: var(--om-accent) !important; }
 .zen-workspaces-actions {
-  width: 26px !important;
-  height: 26px !important;
-  min-width: 26px !important;
-  min-height: 26px !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
   padding: 0 !important;
   margin-inline-start: auto !important;
   display: flex !important;
@@ -502,8 +498,8 @@ zen-workspace {
 }
 .zen-workspaces-actions:hover, .zen-workspaces-actions[open="true"] { background-color: var(--om-fill-hover) !important; color: var(--om-fg-bright) !important; }
 .zen-workspaces-actions .toolbarbutton-icon {
-  width: 26px !important;
-  height: 26px !important;
+  width: 24px !important;
+  height: 24px !important;
   margin: 0 !important;
   color: inherit !important;
   fill: currentColor !important;
@@ -517,27 +513,27 @@ zen-workspace {
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab) {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  column-gap: 5px !important;
-  row-gap: 5px !important;
+  column-gap: 6px !important;
+  row-gap: 6px !important;
   align-content: start !important;
   align-items: stretch !important;
-  padding: 28px 8px 10px !important;
+  padding: 28px 10px 10px !important;
   margin: 0 !important;
   width: 100% !important;
   min-width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
   position: relative !important;
-  border-bottom: 1px solid var(--om-line) !important;
+  border-bottom: 1px solid var(--om-line-soft) !important;
   counter-reset: om-pinned !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab)::before {
   content: "PINNED" !important;
   position: absolute !important;
   top: 9px !important;
-  left: 10px !important;
-  font-size: 9.5px !important;
-  font-weight: 600 !important;
+  left: 12px !important;
+  font-size: 9px !important;
+  font-weight: 700 !important;
   letter-spacing: 0.14em !important;
   color: var(--om-fg-muted) !important;
   pointer-events: none !important;
@@ -546,10 +542,10 @@ zen-workspace {
   content: counter(om-pinned, decimal-leading-zero) !important;
   position: absolute !important;
   top: 8px !important;
-  right: 10px !important;
+  right: 12px !important;
   font-size: 10px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.06em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
   color: var(--om-accent) !important;
   pointer-events: none !important;
 }
@@ -564,19 +560,19 @@ zen-workspace {
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
-  min-height: 32px !important;
-  height: 32px !important;
+  min-height: 30px !important;
+  height: 30px !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
   box-sizing: border-box !important;
-  background-color: color-mix(in srgb, var(--om-fg) 3%, transparent) !important;
-  border: 1px solid var(--om-line-soft) !important;
+  background-color: var(--om-fill) !important;
+  border: 1px solid var(--om-line) !important;
   transition: background-color var(--om-ease), border-color var(--om-ease) !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab) > .tabbrowser-tab:hover {
   background-color: var(--om-fill-hover) !important;
-  border-color: var(--om-line) !important;
+  border-color: var(--om-line-strong) !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab) > .tabbrowser-tab:is([selected], [visuallyselected]) {
   background-color: var(--om-selected-bg) !important;
@@ -597,7 +593,7 @@ zen-workspace {
   display: flex !important;
   align-items: center !important;
   width: 100% !important;
-  height: 30px !important;
+  height: 100% !important;
   padding: 0 7px !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
@@ -613,8 +609,8 @@ zen-workspace {
   margin: 0 6px 0 0 !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-image {
-  width: 14px !important;
-  height: 14px !important;
+  width: 15px !important;
+  height: 15px !important;
   margin: 0 !important;
   opacity: 1 !important;
 }
@@ -638,7 +634,7 @@ zen-workspace {
   font-size: 11px !important;
   font-weight: 500 !important;
   line-height: 1.2 !important;
-  letter-spacing: 0 !important;
+  letter-spacing: -0.01em !important;
   color: var(--om-fg-dim) !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab:is([selected], [visuallyselected]) .tab-label {
@@ -651,7 +647,7 @@ zen-workspace {
 
 /* 10. Keyboard-only new tab — no button, no row; tabs start under the shelf */
 :root[zen-sidebar-expanded="true"] .zen-workspace-normal-tabs-section {
-  padding: 6px 8px 8px !important;
+  padding: 8px 10px 10px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
@@ -664,13 +660,13 @@ zen-workspace {
 .tabbrowser-tab,
 #tabbrowser-arrowscrollbox,
 zen-workspace {
-  --tab-min-height: 34px !important;
+  --tab-min-height: 32px !important;
   --tab-label-line-height: 1.3 !important;
   --tab-margin-block: 2px !important;
 }
 
 .zen-workspace-normal-tabs-section .tabbrowser-tab { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
-.tabbrowser-tab { min-height: 38px !important; font-size: 13px !important; }
+.tabbrowser-tab { min-height: 36px !important; font-size: 12px !important; }
 .tabbrowser-tab > .tab-stack { width: 100% !important; }
 .tabbrowser-tab .tab-background {
   background-color: transparent !important;
@@ -686,9 +682,10 @@ zen-workspace {
   box-shadow: inset 2px 0 0 0 var(--om-accent), inset 0 0 0 1px var(--om-line-soft) !important;
 }
 .zen-workspace-normal-tabs-section .tabbrowser-tab:is([selected], [visuallyselected]):hover .tab-background { background-color: var(--om-selected-bg) !important; }
-.tabbrowser-tab .tab-content { padding: 0 2px 0 6px !important; align-items: center !important; }
+.tabbrowser-tab .tab-content { padding: 0 2px 0 4px !important; align-items: center !important; }
 .tabbrowser-tab .tab-icon-stack { justify-content: center !important; }
-.tabbrowser-tab .tab-icon-image { opacity: 1 !important; }
+.tabbrowser-tab .tab-icon-image { opacity: 0.82 !important; transition: opacity var(--om-ease) !important; }
+.tabbrowser-tab:hover .tab-icon-image, .tabbrowser-tab:is([selected], [visuallyselected]) .tab-icon-image { opacity: 1 !important; }
 .tabbrowser-tab .tab-label-container {
   display: flex !important;
   flex-direction: row !important;
@@ -703,10 +700,10 @@ zen-workspace {
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
-  font-size: 13px !important;
+  font-size: 12px !important;
   font-weight: 400 !important;
   line-height: 1.3 !important;
-  letter-spacing: 0.003em !important;
+  letter-spacing: -0.01em !important;
   color: var(--om-fg-dim) !important;
   text-shadow: none !important;
   transition: color var(--om-ease), transform 100ms ease !important;
@@ -719,16 +716,16 @@ zen-workspace {
 /* Close affordance: roomy 24px hit area, shown on hover / selection only */
 .tabbrowser-tab .tab-close-button {
   display: block !important;
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
   padding: 0 !important;
-  margin: 0 2px 0 0 !important;
+  margin: 0 1px 0 0 !important;
   color: var(--om-fg-muted) !important;
   fill: currentColor !important;
   opacity: 0 !important;
   visibility: visible !important;
-  --zen-tab-button-line-length: 9px !important;
+  --zen-tab-button-line-length: 8px !important;
   transition: background-color var(--om-ease), color var(--om-ease), opacity var(--om-ease) !important;
 }
 .tabbrowser-tab:hover .tab-close-button,
@@ -771,23 +768,24 @@ zen-workspace {
   display: flex !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 2px !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
-  margin: 0 !important;
-  padding: 0 2px !important;
-  border-top: 1px solid var(--om-line) !important;
+  gap: 0 !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  margin: 0 -5px !important;
+  width: calc(100% + 10px) !important;
+  padding: 0 10px !important;
+  border-top: 1px solid var(--om-line-soft) !important;
   background-color: transparent !important;
   box-sizing: border-box !important;
 }
 #zen-sidebar-foot-buttons::before {
   content: "TABS " counter(om-tabs, decimal-leading-zero) !important;
   order: 1 !important;
-  margin-inline-start: 6px !important;
+  margin-inline-start: 8px !important;
   font-size: 9px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.12em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em !important;
   color: var(--om-accent) !important;
   pointer-events: none !important;
 }
@@ -795,10 +793,10 @@ zen-workspace {
   content: "CTRL T" !important;
   order: 2 !important;
   margin-inline-start: auto !important;
-  margin-inline-end: 4px !important;
+  margin-inline-end: 0 !important;
   font-size: 9px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.08em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.10em !important;
   color: var(--om-fg-muted) !important;
   pointer-events: none !important;
 }
@@ -811,19 +809,22 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
 #zen-workspaces-button { order: 3 !important; }
 #zen-create-new-button { display: none !important; }
 #zen-sidebar-foot-buttons > .toolbarbutton-1 {
-  width: 28px !important;
-  height: 28px !important;
-  min-width: 28px !important;
-  min-height: 28px !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
   padding: 0 !important;
   margin: 0 !important;
+  box-sizing: border-box !important;
+  border: 1px solid transparent !important;
   color: var(--om-fg-muted) !important;
   fill: currentColor !important;
   transition: background-color var(--om-ease), color var(--om-ease) !important;
 }
-#zen-sidebar-foot-buttons > .toolbarbutton-1:hover { background-color: var(--om-fill-hover) !important; color: var(--om-fg-bright) !important; }
+#zen-sidebar-foot-buttons > .toolbarbutton-1:hover { background-color: var(--om-fill-hover) !important; border-color: var(--om-line) !important; color: var(--om-fg-bright) !important; }
 #zen-sidebar-foot-buttons > .toolbarbutton-1:is([open], [checked], [panelopen]) {
   background-color: var(--om-selected-bg) !important;
+  border-color: var(--om-line) !important;
   color: var(--om-accent) !important;
 }
 #zen-sidebar-foot-buttons > .toolbarbutton-1 .toolbarbutton-icon,
@@ -844,43 +845,48 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
 #urlbar:not([breakout-extend]) .urlbar-background,
 #searchbar {
   background-color: var(--om-field-bg) !important;
-  border: 1px solid var(--om-line-soft) !important;
+  border: 1px solid var(--om-line) !important;
   outline: none !important;
   box-shadow: none !important;
 }
-#urlbar:not([breakout-extend]):hover .urlbar-background { background-color: var(--om-field-bg-hover) !important; border-color: var(--om-line) !important; }
+#urlbar:not([breakout-extend]):hover .urlbar-background { background-color: var(--om-field-bg-hover) !important; border-color: var(--om-line-strong) !important; }
 #urlbar:not([breakout-extend]):focus-within .urlbar-background {
   background-color: var(--om-field-bg-hover) !important;
   border-color: var(--om-accent) !important;
   box-shadow: inset 2px 0 0 0 var(--om-accent) !important;
 }
 #urlbar[breakout-extend] .urlbar-background {
-  background-color: var(--om-menu-bg) !important;
-  border: 1px solid var(--om-accent) !important;
+  border: 2px solid transparent !important;
   outline: none !important;
-  box-shadow: 0 0 0 3px var(--om-line-soft) !important;
+  box-shadow: none !important;
+  background:
+    linear-gradient(var(--om-menu-bg), var(--om-menu-bg)) padding-box,
+    linear-gradient(105deg,
+      color-mix(in srgb, var(--om-fg) 78%, transparent),
+      color-mix(in srgb, var(--om-accent) 55%, transparent) 38%,
+      color-mix(in srgb, var(--om-blue) 65%, transparent) 62%,
+      color-mix(in srgb, var(--om-fg) 78%, transparent)) border-box !important;
 }
-#urlbar[breakout-extend] { box-shadow: none !important; }
+#urlbar[breakout-extend] { box-shadow: none !important; --urlbar-container-height: 54px !important; --urlbar-margin-inline: 10px !important; }
 
 /* Command palette mode — the page recedes, a centered prompt takes over */
-#zen-tabbox-wrapper { transition: filter 150ms ease !important; }
-#zen-sidebar-top-buttons, #titlebar { transition: opacity 150ms ease !important; }
-:root:has(#urlbar[breakout-extend]) #zen-tabbox-wrapper { filter: brightness(0.42) saturate(0.72) !important; }
-:root:has(#urlbar[breakout-extend]) #zen-sidebar-top-buttons, :root:has(#urlbar[breakout-extend]) #titlebar { opacity: 0.32 !important; }
+#zen-tabbox-wrapper { transition: filter var(--om-ease) !important; }
+#zen-sidebar-top-buttons, #titlebar { transition: opacity var(--om-ease) !important; }
+:root:has(#urlbar[breakout-extend]) #zen-tabbox-wrapper { filter: brightness(0.45) saturate(0.78) !important; }
+:root:has(#urlbar[breakout-extend]) #zen-sidebar-top-buttons, :root:has(#urlbar[breakout-extend]) #titlebar { opacity: 0.35 !important; }
 #nav-bar #urlbar-container { position: relative !important; }
-#urlbar:not([breakout-extend]) .urlbar-input-box { padding-inline: 4px 46px !important; }
 #nav-bar #urlbar-container:has(#urlbar:not([breakout-extend]))::after {
   content: "CTRL L" !important;
   position: absolute !important;
-  right: 11px !important;
+  right: 12px !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
   z-index: 3 !important;
   font-size: 9px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.08em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.10em !important;
   color: var(--om-fg-muted) !important;
-  opacity: 0.85 !important;
+  opacity: 0.9 !important;
   pointer-events: none !important;
 }
 #nav-bar #urlbar-container:has(#urlbar:not([breakout-extend])):hover::after { color: var(--om-accent) !important; opacity: 1 !important; }
@@ -893,10 +899,10 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
   transform: translateY(-50%) !important;
   text-align: center !important;
   font-size: 9px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.16em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.18em !important;
   color: var(--om-accent) !important;
-  opacity: 0.8 !important;
+  opacity: 0.9 !important;
   pointer-events: none !important;
 }
 #urlbar[open][zen-floating-urlbar="true"] {
@@ -909,9 +915,10 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
   color: var(--om-fg-bright) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
   caret-color: var(--om-accent) !important;
 }
-#urlbar[breakout-extend] .urlbar-input { font-size: 13.5px !important; }
+#urlbar[breakout-extend] .urlbar-input { font-size: 14px !important; }
 #urlbar .urlbar-input::placeholder { color: var(--om-fg-muted) !important; opacity: 1 !important; }
 #urlbar .urlbar-page-action,
 #urlbar #identity-box,
@@ -930,13 +937,14 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
 #urlbar .urlbar-icon { fill: currentColor !important; fill-opacity: 1 !important; }
 #identity-box.chromeUI:not([pageproxystate="invalid"]) #identity-icon-box, #identity-icon-box { background: transparent !important; color: inherit !important; }
 #urlbar .urlbar-input-box { padding-inline: 4px !important; }
+#urlbar:not([breakout-extend]) .urlbar-input-box { padding-inline: 4px 48px !important; }
 
-.urlbarView { color: var(--om-fg) !important; background-color: transparent !important; }
+.urlbarView { color: var(--om-fg) !important; background-color: transparent !important; padding: 6px 0 8px !important; }
 .urlbarView-row { color: var(--om-fg) !important; border-block-color: transparent !important; transition: background-color var(--om-ease) !important; }
 .urlbarView-row:hover { background-color: var(--om-fill-hover) !important; }
 .urlbarView-row[selected] { background-color: var(--om-selected-bg) !important; box-shadow: inset 2px 0 0 0 var(--om-accent) !important; }
 .urlbarView-row[selected] *, .urlbarView-row[selected] .urlbarView-title-separator::before { color: var(--om-fg-bright) !important; }
-.urlbarView-title { font-size: 13px !important; font-weight: 500 !important; color: var(--om-fg) !important; }
+.urlbarView-title { font-size: 13px !important; font-weight: 500 !important; letter-spacing: -0.01em !important; color: var(--om-fg) !important; }
 .urlbarView-row[selected] .urlbarView-title { color: var(--om-fg-bright) !important; }
 .urlbarView-url { font-size: 10.5px !important; letter-spacing: 0.01em !important; color: var(--om-fg-muted) !important; }
 .urlbarView-row[selected] .urlbarView-url, .urlbarView-row[selected] .urlbarView-title-separator::before { color: var(--om-fg) !important; }
@@ -989,25 +997,30 @@ tooltip,
 }
 panel::part(content),
 menupopup::part(content) {
-  background-color: var(--om-menu-bg) !important;
   color: var(--om-fg) !important;
-  border: 1px solid var(--om-line-strong) !important;
-  border-top: 2px solid var(--om-accent) !important;
+  border: 2px solid transparent !important;
+  background:
+    linear-gradient(var(--om-menu-bg), var(--om-menu-bg)) padding-box,
+    linear-gradient(105deg,
+      color-mix(in srgb, var(--om-fg) 78%, transparent),
+      color-mix(in srgb, var(--om-accent) 55%, transparent) 38%,
+      color-mix(in srgb, var(--om-blue) 65%, transparent) 62%,
+      color-mix(in srgb, var(--om-fg) 78%, transparent)) border-box !important;
   box-shadow: none !important;
 }
 menupopup {
   background-color: var(--om-menu-bg) !important;
   color: var(--om-fg) !important;
-  border: 1px solid var(--om-line-strong) !important;
-  font-size: 12.5px !important;
-  padding: 3px !important;
+  border: 1px solid var(--om-line) !important;
+  font-size: 12px !important;
+  padding: 4px !important;
 }
-panel, tooltip { font-size: 12.5px !important; }
+panel, tooltip { font-size: 12px !important; }
 menuitem,
 menu {
   color: var(--om-fg) !important;
-  padding: 5px 10px !important;
-  min-height: 26px !important;
+  padding: 4px 10px !important;
+  min-height: 28px !important;
   box-shadow: none !important;
   transition: background-color var(--om-ease), color var(--om-ease) !important;
 }
@@ -1015,7 +1028,7 @@ menuitem:hover,
 menu:hover,
 menuitem[_moz-menuactive="true"],
 menu[_moz-menuactive="true"] {
-  background-color: var(--om-selected-bg) !important;
+  background-color: var(--om-fill-hover) !important;
   color: var(--om-fg-bright) !important;
   box-shadow: inset 2px 0 0 0 var(--om-accent) !important;
 }
@@ -1042,10 +1055,14 @@ menuseparator {
 }
 .subviewbutton {
   color: var(--om-fg) !important;
-  min-height: 32px !important;
+  min-height: 30px !important;
   transition: background-color var(--om-ease), color var(--om-ease), box-shadow var(--om-ease) !important;
 }
-.subviewbutton:hover:not([disabled]),
+.subviewbutton:hover:not([disabled]) {
+  background-color: var(--om-fill-hover) !important;
+  color: var(--om-fg-bright) !important;
+  box-shadow: inset 2px 0 0 0 var(--om-accent) !important;
+}
 .subviewbutton[open],
 .subviewbutton[checked] {
   background-color: var(--om-selected-bg) !important;
@@ -1067,9 +1084,11 @@ menuseparator {
 .subviewbutton .subviewbutton-shortcut,
 .subviewbutton[shortcut]::after {
   font-size: 9.5px !important;
+  font-weight: 600 !important;
   letter-spacing: 0.02em !important;
   color: var(--om-fg-muted) !important;
 }
+tooltip { background-color: var(--om-bg-lift) !important; color: var(--om-fg) !important; border: 1px solid var(--om-line) !important; font-size: 11px !important; padding: 4px 8px !important; }
 tooltip::part(content) { background-color: var(--om-bg-lift) !important; color: var(--om-fg) !important; border: 1px solid var(--om-line) !important; }
 
 /* App-menu sync promo & update banners — flat accent-railed cards */
@@ -1109,7 +1128,7 @@ tooltip::part(content) { background-color: var(--om-bg-lift) !important; color: 
 #zen-library-panel { background-color: var(--om-bg) !important; color: var(--om-fg) !important; }
 .zen-library-search-box { background-color: var(--om-field-bg) !important; border: 1px solid var(--om-line) !important; }
 .zen-library-search-box:focus-within { background-color: var(--om-menu-bg) !important; border-color: var(--om-accent) !important; }
-.zen-library-search-box input { background: transparent !important; color: var(--om-fg) !important; font-size: 12.5px !important; }
+.zen-library-search-box input { background: transparent !important; color: var(--om-fg) !important; font-size: 12px !important; }
 .zen-library-search-box input::placeholder { color: var(--om-fg-muted) !important; opacity: 1 !important; }
 .zen-library-filter-button,
 .zen-library-filter-done,
@@ -1146,7 +1165,7 @@ tooltip::part(content) { background-color: var(--om-bg-lift) !important; color: 
 }
 .zen-library-tab[active] .zen-library-tab-icon-image { color: var(--om-accent) !important; }
 .zen-library-row:hover { background-color: var(--om-fill-hover) !important; }
-.zen-library-row-title { font-size: 12.5px !important; font-weight: 500 !important; color: var(--om-fg) !important; }
+.zen-library-row-title { font-size: 12px !important; font-weight: 500 !important; color: var(--om-fg) !important; }
 .zen-library-row-subtitle { opacity: 1 !important; color: var(--om-fg-muted) !important; font-size: 11px !important; }
 .zen-library-visit-url { font-size: 10.5px !important; color: var(--om-fg-muted) !important; }
 
@@ -1175,10 +1194,10 @@ findbar checkbox, findbar label { color: var(--om-fg) !important; font-size: 12p
 }
 #statuspanel-label {
   margin: 0 !important;
-  padding: 5px 9px !important;
-  background-color: var(--om-menu-bg) !important;
+  padding: 5px 10px !important;
+  background-color: var(--om-bg-lift) !important;
   color: var(--om-fg-bright) !important;
-  border: 1px solid var(--om-line-strong) !important;
+  border: 1px solid var(--om-line) !important;
   border-left: 2px solid var(--om-accent) !important;
   box-shadow: none !important;
   font-size: 10px !important;
