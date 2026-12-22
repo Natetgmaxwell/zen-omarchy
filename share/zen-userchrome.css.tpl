@@ -599,7 +599,10 @@ zen-workspace {
   overflow: hidden !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-stack {
-  position: static !important;
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -609,17 +612,60 @@ zen-workspace {
   margin: 0 6px 0 0 !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-image {
-  width: 15px !important;
-  height: 15px !important;
+  display: block !important;
+  width: 16px !important;
+  height: 16px !important;
   margin: 0 !important;
+  object-fit: contain !important;
   opacity: 1 !important;
+}
+:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-image:is([src=""], :not([src])) {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-stack:has(.tab-icon-image:is([src=""], :not([src])))::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 16px !important;
+  height: 16px !important;
+  background: var(--om-fill) !important;
+  border: 1px solid var(--om-line) !important;
+  box-sizing: border-box !important;
+  transform: translate(-50%, -50%) !important;
+}
+:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab:has(.tab-icon-image:is([src=""], :not([src])))::before {
+  content: attr(label) !important;
+  position: absolute !important;
+  left: calc(16px - 0.5ch) !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  display: block !important;
+  width: 1ch !important;
+  height: 16px !important;
+  line-height: 15px !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-transform: uppercase !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  color: var(--om-accent) !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab:is([selected], [visuallyselected]):has(.tab-icon-image:is([src=""], :not([src])))::before {
+  color: var(--om-fg-bright) !important;
 }
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-label-container {
   display: flex !important;
-  flex-direction: row !important;
+  flex-direction: column !important;
   flex: 1 1 auto !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
   min-width: 0 !important;
   height: auto !important;
   overflow: hidden !important;
@@ -683,16 +729,71 @@ zen-workspace {
 }
 .zen-workspace-normal-tabs-section .tabbrowser-tab:is([selected], [visuallyselected]):hover .tab-background { background-color: var(--om-selected-bg) !important; }
 .tabbrowser-tab .tab-content { padding: 0 2px 0 4px !important; align-items: center !important; }
-.tabbrowser-tab .tab-icon-stack { justify-content: center !important; }
-.tabbrowser-tab .tab-icon-image { opacity: 0.82 !important; transition: opacity var(--om-ease) !important; }
+.tabbrowser-tab .tab-icon-stack { position: relative !important; justify-content: center !important; }
+.tabbrowser-tab .tab-icon-image {
+  display: block !important;
+  object-fit: contain !important;
+  opacity: 0.82 !important;
+  transition: opacity var(--om-ease) !important;
+}
 .tabbrowser-tab:hover .tab-icon-image, .tabbrowser-tab:is([selected], [visuallyselected]) .tab-icon-image { opacity: 1 !important; }
+.tab-icon-image:is([src=""], :not([src])) {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+.tab-icon-stack:has(.tab-icon-image:is([src=""], :not([src])))::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 11.3px !important;
+  top: 50% !important;
+  width: 16px !important;
+  height: 16px !important;
+  background: var(--om-fill) !important;
+  border: 1px solid var(--om-line) !important;
+  box-sizing: border-box !important;
+  transform: translate(-50%, -50%) !important;
+  transition: border-color var(--om-ease), background-color var(--om-ease) !important;
+}
+.tabbrowser-tab:has(.tab-icon-image:is([src=""], :not([src])))::before {
+  content: attr(label) !important;
+  position: absolute !important;
+  left: calc(15.3px - 0.5ch) !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  display: block !important;
+  width: 1ch !important;
+  height: 16px !important;
+  line-height: 15px !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-transform: uppercase !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  color: var(--om-fg-muted) !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+  transition: color var(--om-ease) !important;
+}
+.tabbrowser-tab:hover:has(.tab-icon-image:is([src=""], :not([src])))::before,
+.tabbrowser-tab:is([selected], [visuallyselected]):has(.tab-icon-image:is([src=""], :not([src])))::before {
+  color: var(--om-accent) !important;
+}
+.tabbrowser-tab:hover .tab-icon-stack:has(.tab-icon-image:is([src=""], :not([src])))::after,
+.tabbrowser-tab:is([selected], [visuallyselected]) .tab-icon-stack:has(.tab-icon-image:is([src=""], :not([src])))::after {
+  border-color: var(--om-line-strong) !important;
+  background-color: var(--om-fill-hover) !important;
+}
 .tabbrowser-tab .tab-label-container {
   display: flex !important;
-  flex-direction: row !important;
+  flex-direction: column !important;
   min-width: 0 !important;
   overflow: hidden !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  height: 100% !important;
 }
 .tabbrowser-tab .tab-label {
   display: block !important;
