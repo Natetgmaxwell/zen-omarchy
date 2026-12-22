@@ -10,8 +10,11 @@ mouse-heavy browser chrome with an Omarchy-native layer:
 - **No new tab button.** No row, no footer `+`. New tabs are `Ctrl+T`, with a
   quiet `CTRL T` legend in the footer where the button used to be.
 - **Integrated Omarchy themes.** The active Omarchy palette renders into
-  `chrome/userChrome.css`; `omarchy theme set` restyles a running Zen live via
-  the `zen-reload` hook. No rounded corners, no blur, no transparency.
+  `chrome/userChrome.css` and the new tab canvas; `omarchy theme set` restyles a
+  running Zen live via the `zen-reload` hook. No rounded corners, no blur, no
+  transparency.
+- **Omarchy new tab canvas.** `Ctrl+T` lands on an ink start page with the
+  geometric mark, `ZEN OMARCHY` wordmark, and four keyboard cues.
 - **Flat rail layout.** Workspace switcher, two-column pinned-tile shelf, crisp
   monospaced metadata, framed web content on an ink gutter.
 
@@ -48,7 +51,8 @@ No sudo. The installer:
 3. Installs the launcher, theme engine, Omarchy theme template + live hook,
    icon, and `zen.desktop` entry (same desktop id, so external links keep
    opening in Zen).
-4. Links existing Zen profiles' `chrome/userChrome.css` to the rendered theme.
+4. Links existing Zen profiles' `chrome/userChrome.css` and `userContent.css` to
+   the rendered theme files.
 5. Renders the active theme and pushes it into a running Zen live.
 
 Restart Zen once after install to switch from the upstream binary to the fork
@@ -86,7 +90,8 @@ Omarchy theme.
 bin/zen-omarchy             launcher (theme ensure + fork runtime + marionette)
 bin/zen-omarchy-theme       render active Omarchy palette into userChrome.css
 share/zen-userchrome.css.tpl
-share/zen-reload            Omarchy theme-set hook
+share/zen-usercontent.css.tpl   new tab canvas
+share/zen-reload            Omarchy theme-set hook (chrome + content)
 share/firefox-omarchy-prefs.js  fork defaults appended to browser/omni.ja
 share/brand.ftl             fork branding
 share/zen.desktop.in        desktop entry template
@@ -117,7 +122,7 @@ Remove the files the installer owns:
 ```bash
 rm -rf ~/.local/opt/zen-omarchy
 rm -f ~/.local/bin/zen-omarchy ~/.local/bin/zen-omarchy-theme
-rm -f ~/.config/omarchy/themed/zen-userchrome.css.tpl
+rm -f ~/.config/omarchy/themed/zen-userchrome.css.tpl ~/.config/omarchy/themed/zen-usercontent.css.tpl
 rm -f ~/.config/omarchy/hooks/theme-set.d/zen-reload
 rm -f ~/.local/share/applications/zen.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/zen-omarchy.svg

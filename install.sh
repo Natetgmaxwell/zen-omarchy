@@ -43,6 +43,7 @@ say "Installing launcher, theme engine, template and live hook"
 install -Dm755 "$REPO/bin/zen-omarchy" "$HOME/.local/bin/zen-omarchy"
 install -Dm755 "$REPO/bin/zen-omarchy-theme" "$HOME/.local/bin/zen-omarchy-theme"
 install -Dm644 "$REPO/share/zen-userchrome.css.tpl" "$HOME/.config/omarchy/themed/zen-userchrome.css.tpl"
+install -Dm644 "$REPO/share/zen-usercontent.css.tpl" "$HOME/.config/omarchy/themed/zen-usercontent.css.tpl"
 install -Dm755 "$REPO/share/zen-reload" "$HOME/.config/omarchy/hooks/theme-set.d/zen-reload"
 
 say "Installing icon and desktop entry (keeps zen.desktop id for external links)"
@@ -55,17 +56,20 @@ install -Dm644 "$tmp/zen.desktop" "$HOME/.local/share/applications/zen.desktop"
 command -v update-desktop-database >/dev/null && \
   update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 
-say "Linking profile userChrome.css to the Omarchy theme output"
-state="$HOME/.local/state/omarchy/current/theme/zen-userchrome.css"
+say "Linking profile userChrome.css / userContent.css to the Omarchy theme output"
+state_dir="$HOME/.local/state/omarchy/current/theme"
 shopt -s nullglob
 for profile in "$HOME"/.config/zen/*/; do
   [[ -f "${profile}prefs.js" || -f "${profile}user.js" ]] || continue
   mkdir -p "${profile}chrome"
-  css="${profile}chrome/userChrome.css"
-  if [[ -f "$css" && ! -L "$css" ]]; then
-    mv "$css" "${css}.pre-omarchy"
-  fi
-  ln -sfn "$state" "$css"
+  for pair in "userChrome.css:zen-userchrome.css" "userContent.css:zen-usercontent.css"; do
+    css="${profile}chrome/${pair%%:*}"
+    target="$state_dir/${pair##*:}"
+    if [[ -f "$css" && ! -L "$css" ]]; then
+      mv "$css" "${css}.pre-omarchy"
+    fi
+    ln -sfn "$target" "$css"
+  done
   echo "  ${profile%/}"
 done
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the active Omarchy theme into Zen Omarchy's userChrome.css."""
+"""Render the active Omarchy palette into Zen Omarchy's chrome + new tab CSS."""
 import os
 import re
 import subprocess
@@ -8,18 +8,23 @@ import tempfile
 
 home = os.path.expanduser("~")
 state = os.path.join(home, ".local/state/omarchy/current/theme")
-tpl_path = os.path.join(home, ".config/omarchy/themed/zen-userchrome.css.tpl")
+themed = os.path.join(home, ".config/omarchy/themed")
 colors_path = os.path.join(state, "colors.toml")
-out_path = os.path.join(state, "zen-userchrome.css")
+names = ("zen-userchrome", "zen-usercontent")
+
+def paths(name):
+    return os.path.join(themed, name + ".css.tpl"), os.path.join(state, name + ".css")
+
+def up_to_date(out, tpl):
+    return os.path.exists(out) and os.path.getmtime(out) >= max(
+        os.path.getmtime(tpl), os.path.getmtime(colors_path)
+    )
 
 ensure_only = "--ensure" in sys.argv[1:]
-if ensure_only and os.path.exists(out_path):
-    built = os.path.getmtime(out_path)
-    if built >= max(os.path.getmtime(tpl_path), os.path.getmtime(colors_path)):
-        sys.exit(0)
+if ensure_only and all(up_to_date(paths(n)[1], paths(n)[0]) for n in names):
+    sys.exit(0)
 
 try:
-    tpl = open(tpl_path, encoding="utf-8").read()
     raw = subprocess.check_output(
         ["omarchy-theme-color", "--file", colors_path, "--all"], text=True
     )
@@ -27,33 +32,42 @@ except (OSError, subprocess.CalledProcessError) as exc:
     print(f"zen-omarchy-theme: {exc}", file=sys.stderr)
     sys.exit(1)
 
-colors = dict(
-    line.split("\t", 1) for line in raw.splitlines() if "\t" in line
-)
+colors = dict(line.split("\t", 1) for line in raw.splitlines() if "\t" in line)
 
-def token(match):
-    key = match.group(1).strip()
-    if key not in colors:
-        raise SystemExit(f"zen-omarchy-theme: unknown token {key!r}")
-    return colors[key]
-
-rendered = re.sub(r"\{\{\s*([^{}]+?)\s*\}\}", token, tpl)
-try:
-    if open(out_path, encoding="utf-8").read() == rendered:
-        sys.exit(0)
-except OSError:
-    pass
-
-os.makedirs(state, exist_ok=True)
-fd, tmp = tempfile.mkstemp(dir=state, prefix=".zen-userchrome.", suffix=".tmp")
-try:
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(rendered)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, out_path)
-except BaseException:
+def render(name):
+    tpl_path, out_path = paths(name)
     try:
-        os.unlink(tmp)
+        tpl = open(tpl_path, encoding="utf-8").read()
+    except OSError as exc:
+        print(f"zen-omarchy-theme: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    def token(match):
+        key = match.group(1).strip()
+        if key not in colors:
+            raise SystemExit(f"zen-omarchy-theme: unknown token {key!r}")
+        return colors[key]
+
+    rendered = re.sub(r"\{\{\s*([^{}]+?)\s*\}\}", token, tpl)
+    try:
+        if open(out_path, encoding="utf-8").read() == rendered:
+            return
     except OSError:
         pass
-    raise
+
+    os.makedirs(state, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=state, prefix="." + name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(rendered)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, out_path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+for name in names:
+    render(name)

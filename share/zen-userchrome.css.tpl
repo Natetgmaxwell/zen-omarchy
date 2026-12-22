@@ -136,8 +136,8 @@ tooltip,
   --zen-main-browser-background-toolbar: var(--om-surface) !important;
   --zen-themed-toolbar-bg-transparent: var(--om-bg-deep) !important;
   --zen-navigator-toolbox-background: var(--om-surface) !important;
-  --zen-toolbar-height: 44px !important;
-  --zen-workspace-indicator-height: 44px !important;
+  --zen-toolbar-height: 42px !important;
+  --zen-workspace-indicator-height: 42px !important;
   --toolbox-textcolor: var(--om-fg) !important;
   --toolbox-textcolor-inactive: var(--om-fg) !important;
   --toolbar-color: var(--om-fg) !important;
@@ -216,27 +216,6 @@ tooltip,
   --urlbarview-background-color-hover: var(--om-fill-hover) !important;
   --urlbarview-separator-color: var(--om-line-soft) !important;
   --focus-outline-color: var(--om-accent) !important;
-  --in-content-page-background: var(--om-bg) !important;
-  --in-content-page-color: var(--om-fg) !important;
-  --in-content-box-background: var(--om-bg-lift) !important;
-  --in-content-box-border-color: var(--om-line) !important;
-  --in-content-accent-color: var(--om-accent) !important;
-  --in-content-link-color: var(--om-accent) !important;
-  --in-content-link-color-hover: var(--om-fg-bright) !important;
-  --in-content-primary-button-background: var(--om-accent) !important;
-  --in-content-primary-button-background-hover: color-mix(in srgb, var(--om-accent) 86%, var(--om-bg)) !important;
-  --in-content-primary-button-background-active: color-mix(in srgb, var(--om-accent) 72%, var(--om-bg)) !important;
-  --in-content-primary-button-text-color: var(--om-bg-deep) !important;
-  --in-content-button-background: var(--om-fill) !important;
-  --in-content-button-background-hover: var(--om-fill-hover) !important;
-  --in-content-button-background-active: var(--om-fill-active) !important;
-  --in-content-button-text-color: var(--om-fg) !important;
-  --link-color: var(--om-accent) !important;
-  --link-color-hover: var(--om-fg-bright) !important;
-  --link-color-active: var(--om-fg) !important;
-  --input-bgcolor: var(--om-bg-lift) !important;
-  --input-color: var(--om-fg) !important;
-  --input-border-color: var(--om-line) !important;
   /* Mozilla promo cards (app-menu sync row, update banners) */
   --promo-background-color: var(--om-bg-lift) !important;
   --promo-background-color-vibrant: var(--om-bg-lift) !important;
@@ -506,10 +485,8 @@ zen-workspace {
   -moz-context-properties: fill, fill-opacity !important;
 }
 
-/* 9. Pinned shelf — two-column icon + label tiles with a mono section header */
+/* 9. Pinned shelf — two-column tiles with crisp favicons and monogram fallback */
 .zen-workspace-pinned-tabs-section:not(:has(> .tabbrowser-tab)) { display: none !important; }
-:root:not([zen-sidebar-expanded="true"]) .zen-workspace-pinned-tabs-section > .pinned-tabs-container-separator { display: none !important; }
-
 :root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab) {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -526,169 +503,170 @@ zen-workspace {
   position: relative !important;
   border-bottom: 1px solid var(--om-line-soft) !important;
   counter-reset: om-pinned !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab)::before {
-  content: "PINNED" !important;
-  position: absolute !important;
-  top: 9px !important;
-  left: 12px !important;
-  font-size: 9px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.14em !important;
-  color: var(--om-fg-muted) !important;
-  pointer-events: none !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab)::after {
-  content: counter(om-pinned, decimal-leading-zero) !important;
-  position: absolute !important;
-  top: 8px !important;
-  right: 12px !important;
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.04em !important;
-  color: var(--om-accent) !important;
-  pointer-events: none !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .pinned-tabs-container-separator,
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .space-fake-collapsible-start {
-  display: none !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab) > .tabbrowser-tab {
-  counter-increment: om-tabs 1 om-pinned 1 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  min-height: 30px !important;
-  height: 30px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  box-sizing: border-box !important;
-  background-color: var(--om-fill) !important;
-  border: 1px solid var(--om-line) !important;
-  transition: background-color var(--om-ease), border-color var(--om-ease) !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab) > .tabbrowser-tab:hover {
-  background-color: var(--om-fill-hover) !important;
-  border-color: var(--om-line-strong) !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section:has(> .tabbrowser-tab) > .tabbrowser-tab:is([selected], [visuallyselected]) {
-  background-color: var(--om-selected-bg) !important;
-  border-color: var(--om-accent) !important;
-  box-shadow: inset 2px 0 0 0 var(--om-accent) !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab > .tab-stack {
-  flex: 1 1 auto !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  display: grid !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-background {
-  display: none !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-content {
-  display: flex !important;
-  align-items: center !important;
-  width: 100% !important;
-  height: 100% !important;
-  padding: 0 7px !important;
-  box-sizing: border-box !important;
-  overflow: hidden !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-stack {
-  position: relative !important;
-  top: auto !important;
-  left: auto !important;
-  transform: none !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: 16px !important;
-  min-width: 16px !important;
-  height: 16px !important;
-  margin: 0 6px 0 0 !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-image {
-  display: block !important;
-  width: 16px !important;
-  height: 16px !important;
-  margin: 0 !important;
-  object-fit: contain !important;
-  opacity: 1 !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-image:is([src=""], :not([src])) {
-  visibility: hidden !important;
-  opacity: 0 !important;
-  background: transparent !important;
-  border: 0 !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-icon-stack:has(.tab-icon-image:is([src=""], :not([src])))::after {
-  content: "" !important;
-  position: absolute !important;
-  left: 50% !important;
-  top: 50% !important;
-  width: 16px !important;
-  height: 16px !important;
-  background: var(--om-fill) !important;
-  border: 1px solid var(--om-line) !important;
-  box-sizing: border-box !important;
-  transform: translate(-50%, -50%) !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab:has(.tab-icon-image:is([src=""], :not([src])))::before {
-  content: attr(label) !important;
-  position: absolute !important;
-  left: calc(16px - 0.5ch) !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
-  display: block !important;
-  width: 1ch !important;
-  height: 16px !important;
-  line-height: 15px !important;
-  overflow: hidden !important;
-  white-space: nowrap !important;
-  text-transform: uppercase !important;
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0 !important;
-  color: var(--om-accent) !important;
-  pointer-events: none !important;
-  z-index: 3 !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab:is([selected], [visuallyselected]):has(.tab-icon-image:is([src=""], :not([src])))::before {
-  color: var(--om-fg-bright) !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-label-container {
-  display: flex !important;
-  flex-direction: column !important;
-  flex: 1 1 auto !important;
-  align-items: flex-start !important;
-  justify-content: center !important;
-  min-width: 0 !important;
-  height: auto !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab .tab-label {
-  display: block !important;
-  max-width: 100% !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  line-height: 1.2 !important;
-  letter-spacing: -0.01em !important;
-  color: var(--om-fg-dim) !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab:is([selected], [visuallyselected]) .tab-label {
-  color: var(--om-fg-bright) !important;
-  font-weight: 600 !important;
-}
-:root[zen-sidebar-expanded="true"] zen-workspace:not([collapsedpinnedtabs]) .zen-workspace-pinned-tabs-section > .tabbrowser-tab :is(.tab-close-button, .tab-reset-pin-button, .tab-reset-button, .tab-audio-button, .zen-tab-sublabel, .tab-note-icon) {
-  display: none !important;
+
+  &::before {
+    content: "PINNED" !important;
+    position: absolute !important;
+    top: 9px !important;
+    left: 12px !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.14em !important;
+    color: var(--om-fg-muted) !important;
+    pointer-events: none !important;
+  }
+  &::after {
+    content: counter(om-pinned, decimal-leading-zero) !important;
+    position: absolute !important;
+    top: 8px !important;
+    right: 12px !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+    color: var(--om-accent) !important;
+    pointer-events: none !important;
+  }
+  > .pinned-tabs-container-separator,
+  > .space-fake-collapsible-start { display: none !important; }
+
+  > .tabbrowser-tab {
+    counter-increment: om-tabs 1 om-pinned 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    background-color: var(--om-fill) !important;
+    border: 1px solid var(--om-line) !important;
+    transition: background-color var(--om-ease), border-color var(--om-ease) !important;
+
+    &:hover {
+      background-color: var(--om-fill-hover) !important;
+      border-color: var(--om-line-strong) !important;
+    }
+    &:is([selected], [visuallyselected]) {
+      background-color: var(--om-selected-bg) !important;
+      border-color: var(--om-accent) !important;
+      box-shadow: inset 2px 0 0 0 var(--om-accent) !important;
+    }
+    > .tab-stack {
+      flex: 1 1 auto !important;
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 0 !important;
+      display: grid !important;
+    }
+    .tab-background { display: none !important; }
+    .tab-content {
+      display: flex !important;
+      align-items: center !important;
+      width: 100% !important;
+      height: 100% !important;
+      padding: 0 7px !important;
+      box-sizing: border-box !important;
+      overflow: hidden !important;
+    }
+    .tab-icon-stack {
+      position: relative !important;
+      top: auto !important;
+      left: auto !important;
+      transform: none !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 16px !important;
+      min-width: 16px !important;
+      height: 16px !important;
+      margin: 0 6px 0 0 !important;
+
+      &:has(.tab-icon-image:is([src=""], :not([src])))::after {
+        content: "" !important;
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        width: 16px !important;
+        height: 16px !important;
+        background: var(--om-fill) !important;
+        border: 1px solid var(--om-line) !important;
+        box-sizing: border-box !important;
+        transform: translate(-50%, -50%) !important;
+      }
+    }
+    .tab-icon-image {
+      display: block !important;
+      width: 16px !important;
+      height: 16px !important;
+      margin: 0 !important;
+      object-fit: contain !important;
+      opacity: 1 !important;
+
+      &:is([src=""], :not([src])) {
+        visibility: hidden !important;
+        opacity: 0 !important;
+        background: transparent !important;
+        border: 0 !important;
+      }
+    }
+    .tab-label-container {
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 1 auto !important;
+      align-items: flex-start !important;
+      justify-content: center !important;
+      min-width: 0 !important;
+      height: auto !important;
+      overflow: hidden !important;
+      margin: 0 !important;
+    }
+    .tab-label {
+      display: block !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
+      font-size: 11px !important;
+      font-weight: 500 !important;
+      line-height: 1.2 !important;
+      letter-spacing: -0.01em !important;
+      color: var(--om-fg-dim) !important;
+    }
+    &:is([selected], [visuallyselected]) .tab-label {
+      color: var(--om-fg-bright) !important;
+      font-weight: 600 !important;
+    }
+    &:has(.tab-icon-image:is([src=""], :not([src])))::before {
+      content: attr(label) !important;
+      position: absolute !important;
+      left: calc(16px - 0.5ch) !important;
+      top: 50% !important;
+      transform: translateY(-50%) !important;
+      display: block !important;
+      width: 1ch !important;
+      height: 16px !important;
+      line-height: 15px !important;
+      overflow: hidden !important;
+      white-space: nowrap !important;
+      text-transform: uppercase !important;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0 !important;
+      color: var(--om-accent) !important;
+      pointer-events: none !important;
+      z-index: 3 !important;
+    }
+    &:is([selected], [visuallyselected]):has(.tab-icon-image:is([src=""], :not([src])))::before {
+      color: var(--om-fg-bright) !important;
+    }
+    :is(.tab-close-button, .tab-reset-pin-button, .tab-reset-button, .tab-audio-button, .zen-tab-sublabel, .tab-note-icon) {
+      display: none !important;
+    }
+  }
 }
 
 /* 10. Keyboard-only new tab — no button, no row; tabs start under the shelf */
@@ -837,8 +815,6 @@ zen-workspace {
 .tabbrowser-tab .tab-close-button:hover { background-color: var(--om-fill-active) !important; color: var(--om-fg-bright) !important; }
 .tabbrowser-tab .tab-audio-button { color: var(--om-accent) !important; fill: currentColor !important; }
 .tabbrowser-tab[soundplaying] .tab-label, .tabbrowser-tab[muted] .tab-label { color: var(--om-fg) !important; }
-
-:root:not([zen-sidebar-expanded="true"]) .zen-workspace-normal-tabs-section { padding: 4px 6px !important; }
 
 /* Scroll-to-selected-tab chip — square mono instrument chip */
 .zen-workspace-scroll-to-tab {
@@ -1225,50 +1201,23 @@ tooltip::part(content) { background-color: var(--om-bg-lift) !important; color: 
 #appMenu-update-banner-title, .appMenu-update-banner-title { color: var(--om-fg-bright) !important; font-weight: 600 !important; }
 #appMenu-update-banner-description, .appMenu-update-banner-description { color: var(--om-fg-muted) !important; }
 
-/* Library panel — same flat control language as the rest of the chrome */
+/* Library panel — square controls in the shared rail language */
 #zen-library-panel { background-color: var(--om-bg) !important; color: var(--om-fg) !important; }
+#zen-library-panel :is(.zen-library-search-box, .zen-library-filter-button, .zen-library-filter-done, .zen-library-filter-chip, .zen-library-tab, .zen-library-row) { border-radius: 0 !important; }
 .zen-library-search-box { background-color: var(--om-field-bg) !important; border: 1px solid var(--om-line) !important; }
 .zen-library-search-box:focus-within { background-color: var(--om-menu-bg) !important; border-color: var(--om-accent) !important; }
-.zen-library-search-box input { background: transparent !important; color: var(--om-fg) !important; font-size: 12px !important; }
+.zen-library-search-box input { background: transparent !important; color: var(--om-fg) !important; }
 .zen-library-search-box input::placeholder { color: var(--om-fg-muted) !important; opacity: 1 !important; }
-.zen-library-filter-button,
-.zen-library-filter-done,
-.zen-library-filter-chip {
-  background-color: var(--om-fill) !important;
-  border: 1px solid var(--om-line) !important;
-  color: var(--om-fg) !important;
-  font-size: 12px !important;
-}
-.zen-library-filter-button:hover,
-.zen-library-filter-done:hover,
-.zen-library-filter-chip:hover {
-  background-color: var(--om-fill-hover) !important;
-  border-color: var(--om-line-strong) !important;
-  color: var(--om-fg-bright) !important;
-}
-.zen-library-filter-chip[active],
-.zen-library-filter-done {
-  background-color: var(--om-selected-bg) !important;
-  border-color: var(--om-accent) !important;
-  color: var(--om-fg-bright) !important;
-}
-.zen-library-tab {
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.015em !important;
-  color: var(--om-fg-dim) !important;
-}
+.zen-library-filter-button, .zen-library-filter-done, .zen-library-filter-chip { background-color: var(--om-fill) !important; border: 1px solid var(--om-line) !important; color: var(--om-fg) !important; }
+.zen-library-filter-button:hover, .zen-library-filter-done:hover, .zen-library-filter-chip:hover { background-color: var(--om-fill-hover) !important; border-color: var(--om-line-strong) !important; color: var(--om-fg-bright) !important; }
+.zen-library-filter-chip[active], .zen-library-filter-done { background-color: var(--om-selected-bg) !important; border-color: var(--om-accent) !important; color: var(--om-fg-bright) !important; }
+.zen-library-tab { color: var(--om-fg-dim) !important; }
 .zen-library-tab:hover { background-color: var(--om-fill-hover) !important; color: var(--om-fg-bright) !important; }
-.zen-library-tab[active] {
-  background-color: var(--om-selected-bg) !important;
-  color: var(--om-fg-bright) !important;
-  box-shadow: inset 2px 0 0 0 var(--om-accent) !important;
-}
+.zen-library-tab[active] { background-color: var(--om-selected-bg) !important; color: var(--om-fg-bright) !important; box-shadow: inset 2px 0 0 0 var(--om-accent) !important; }
 .zen-library-tab[active] .zen-library-tab-icon-image { color: var(--om-accent) !important; }
 .zen-library-row:hover { background-color: var(--om-fill-hover) !important; }
-.zen-library-row-title { font-size: 12px !important; font-weight: 500 !important; color: var(--om-fg) !important; }
-.zen-library-row-subtitle { opacity: 1 !important; color: var(--om-fg-muted) !important; font-size: 11px !important; }
-.zen-library-visit-url { font-size: 10.5px !important; color: var(--om-fg-muted) !important; }
+.zen-library-row-title { color: var(--om-fg) !important; }
+.zen-library-row-subtitle, .zen-library-visit-url { color: var(--om-fg-muted) !important; }
 
 /* Find bar — compact, square, mono input matching the omnibox */
 findbar { background-color: var(--om-bg-lift) !important; color: var(--om-fg) !important; border-top: 1px solid var(--om-line) !important; }
@@ -1327,48 +1276,52 @@ button:focus-visible {
 }
 
 /* 16. Collapsed rail — keep Zen's 48px icon mode intact */
-:root:not([zen-sidebar-expanded="true"]) #zen-sidebar-top-buttons {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  flex: 0 0 auto !important;
-  padding: 0 !important;
-}
-:root:not([zen-sidebar-expanded="true"]) #zen-sidebar-top-buttons-customization-target { flex-direction: column !important; align-items: center !important; }
-:root:not([zen-sidebar-expanded="true"]) #nav-bar {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  flex: 0 0 auto !important;
-  padding: 0 !important;
-}
-:root:not([zen-sidebar-expanded="true"]) #nav-bar::after { display: none !important; }
-:root:not([zen-sidebar-expanded="true"]) #nav-bar #urlbar-container:has(#urlbar:not([breakout-extend])) {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-}
-:root:not([zen-sidebar-expanded="true"]) .zen-current-workspace-indicator {
-  padding: 0 !important;
-  justify-content: center !important;
-  border-bottom: none !important;
-}
-:root:not([zen-sidebar-expanded="true"]) .zen-workspaces-actions {
-  width: 100% !important;
-  height: 100% !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-}
-:root:not([zen-sidebar-expanded="true"]) .zen-current-workspace-indicator-stack { margin: 0 !important; }
-:root:not([zen-sidebar-expanded="true"]) .tabbrowser-tab .tab-content { padding: 0 !important; justify-content: center !important; }
-:root:not([zen-sidebar-expanded="true"]) .tabbrowser-tab .tab-close-button { display: none !important; }
-:root:not([zen-sidebar-expanded="true"]) #zen-sidebar-foot-buttons {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  padding: 5px 0 0 !important;
-  border-top: none !important;
+:root:not([zen-sidebar-expanded="true"]) {
+  #zen-sidebar-top-buttons {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+  }
+  #zen-sidebar-top-buttons-customization-target { flex-direction: column !important; align-items: center !important; }
+  #nav-bar {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+  }
+  #nav-bar::after { display: none !important; }
+  #nav-bar #urlbar-container:has(#urlbar:not([breakout-extend])) {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  .zen-current-workspace-indicator {
+    padding: 0 !important;
+    justify-content: center !important;
+    border-bottom: none !important;
+  }
+  .zen-workspaces-actions {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+  .zen-current-workspace-indicator-stack { margin: 0 !important; }
+  .zen-workspace-pinned-tabs-section > .pinned-tabs-container-separator { display: none !important; }
+  .zen-workspace-normal-tabs-section { padding: 4px 6px !important; }
+  .tabbrowser-tab .tab-content { padding: 0 !important; justify-content: center !important; }
+  .tabbrowser-tab .tab-close-button { display: none !important; }
+  #zen-sidebar-foot-buttons {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    padding: 5px 0 0 !important;
+    border-top: none !important;
+  }
 }

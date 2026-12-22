@@ -1,39 +1,51 @@
 #!/usr/bin/env bash
 
-# Omarchy · push the rendered Zen chrome theme into running Zen windows so
-# `omarchy theme set` restyles Zen live without a restart.
-#
-# Registered as an AGENT_SHEET scoped to chrome://browser/content/, which
-# outranks the startup userChrome.css sheet and cannot leak into web pages.
+# Omarchy · push the rendered Zen Omarchy theme into running Zen windows so
+# `omarchy theme set` restyles chrome and the new tab page live.
 
 set -u
 
-css_file="${ZEN_USERCHROME_CSS:-$HOME/.local/state/omarchy/current/theme/zen-userchrome.css}"
+state="$HOME/.local/state/omarchy/current/theme"
+css_file="${ZEN_USERCHROME_CSS:-$state/zen-userchrome.css}"
+content_file="${ZEN_USERCONTENT_CSS:-$state/zen-usercontent.css}"
 [[ -r $css_file ]] || exit 0
 
-python3 - "$css_file" <<'PY' 2>/dev/null || true
+python3 - "$css_file" "$content_file" <<'PY' 2>/dev/null || true
 import json, os, socket, sys
 
-try:
-    css = open(sys.argv[1], encoding="utf-8").read()
-except OSError:
-    sys.exit(0)
+def read(path):
+    try:
+        return open(path, encoding="utf-8").read()
+    except OSError:
+        return ""
+
+css = read(sys.argv[1])
+content_css = read(sys.argv[2])
 if not css.strip():
     sys.exit(0)
 
 SCRIPT = r"""
 const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
 const AGENT = Ci.nsIStyleSheetService.AGENT_SHEET;
-const css = '@-moz-document url("chrome://browser/content/browser.xhtml") {\n' + arguments[0] + '\n}';
-const prev = Services.__omarchyZenLiveSheet;
-if (prev) {
-  for (const type of [AGENT, Ci.nsIStyleSheetService.USER_SHEET]) {
-    try { sss.unregisterSheet(Services.io.newURI(prev), type); } catch (e) {}
+const USER = Ci.nsIStyleSheetService.USER_SHEET;
+
+function replace(key, body) {
+  const prev = Services[key];
+  if (prev) {
+    for (const type of [AGENT, USER]) {
+      try { sss.unregisterSheet(Services.io.newURI(prev), type); } catch (e) {}
+    }
+    Services[key] = null;
   }
+  if (!body || !body.trim()) return;
+  const uri = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(body));
+  sss.loadAndRegisterSheet(uri, AGENT);
+  Services[key] = uri.spec;
 }
-const uri = Services.io.newURI("data:text/css;charset=utf-8," + encodeURIComponent(css));
-sss.loadAndRegisterSheet(uri, AGENT);
-Services.__omarchyZenLiveSheet = uri.spec;
+
+replace("__omarchyZenLiveSheet",
+  '@-moz-document url("chrome://browser/content/browser.xhtml") {\n' + arguments[0] + '\n}');
+replace("__omarchyZenLiveContentSheet", arguments[1]);
 return "ok";
 """
 
@@ -74,7 +86,9 @@ try:
     send(sock, [0, 2, "Marionette:SetContext", {"value": "chrome"}])
     if recv(sock)[2] is not None:
         sys.exit(0)
-    send(sock, [0, 3, "WebDriver:ExecuteScript", {"script": SCRIPT, "args": [css]}])
+    send(sock, [0, 3, "WebDriver:ExecuteScript", {
+        "script": SCRIPT, "args": [css, content_css]
+    }])
     if recv(sock)[2] is not None:
         sys.exit(1)
     try:

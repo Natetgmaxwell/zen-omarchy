@@ -16,9 +16,10 @@ pref("zen.theme.acrylic-urlbar", false);
 pref("zen.widget.linux.transparency", false);
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 
-// Skip onboarding noise.
+// Skip onboarding and update-panel noise.
 pref("zen.welcome-screen.seen", true);
 pref("browser.aboutwelcome.enabled", false);
+pref("zen.updates.show-update-notification", false);
 
 // Keyboard-first tab switching and a quiet new tab.
 pref("browser.ctrlTab.sortByRecentlyUsed", true);
