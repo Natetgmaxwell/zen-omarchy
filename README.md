@@ -1,131 +1,120 @@
 # Zen Omarchy
 
-A keyboard-first Omarchy fork of [Zen Browser](https://zen-browser.app) (1.27b).
+A calm, keyboard-first browser for the Omarchy desktop.
 
-It keeps Zen's vertical tabs, spaces and Gecko engine, and replaces the
-mouse-heavy browser chrome with an Omarchy-native layer:
+Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's vertical tabs, spaces, and Gecko engine. It changes the browser controls to a simple, flat interface. The interface matches the active Omarchy theme.
 
-- **Omarchy Command Rail** — centered command palette (`Ctrl+L` or click the
-  address strip). While open, the page dims and the sidebar recedes.
-- **No new tab button.** No row, no footer `+`. New tabs are `Ctrl+T`, with a
-  quiet `CTRL T` legend in the footer where the button used to be.
-- **Integrated Omarchy themes.** The active Omarchy palette renders into
-  `chrome/userChrome.css` and the new tab canvas; `omarchy theme set` restyles a
-  running Zen live via the `zen-reload` hook. No rounded corners, no blur, no
-  transparency.
-- **Omarchy new tab canvas.** `Ctrl+T` lands on an ink start page with the
-  Omarchy wordmark, a keyboard-first caption, and two core keyboard cues.
-- **Flat rail layout.** Workspace switcher, two-column pinned-tile shelf, crisp
-  monospaced metadata, framed web content on an ink gutter.
+![Zen Omarchy with the MDN CSS page open](docs/main.png)
 
+## What is different
 
-## Design language (from Omarchy's shell)
+- **Command palette.** Press `Ctrl+L` or click the address bar. The command palette opens in the center of the window. The page and the sidebar dim behind it.
+- **Keyboard first.** There is no New Tab button. Press `Ctrl+T` to open a new tab. The footer shows a small `CTRL T` hint.
+- **Live Omarchy themes.** Zen Omarchy uses the active Omarchy palette for the browser controls and the new tab page. Run `omarchy theme set` to change the theme. Open Zen windows update at once.
+- **Omarchy new tab page.** The new tab page shows the Omarchy wordmark on an ink canvas. It also shows two useful key hints: `Ctrl+L` and `Ctrl+Tab`.
+- **Pinned tabs.** Pinned tabs show as two-column tiles. Each tile has a 16px icon. If a site has no icon, the tile shows a letter badge.
+- **Library rail.** The Library has its own rail with a `LIBRARY` header, compact rows, and a clear active state.
+- **Framed page.** Web content sits in a square frame with a 10px gutter and small accent corner marks.
+- **No page changes.** Zen Omarchy styles the browser only. Web pages keep their own colors, fonts, and layout.
 
-The chrome follows the tokens Omarchy's own shell uses in `Commons/Style.qml`,
-`Commons/Color.qml`, and `default/themed/shell.toml.tpl`:
+| New tab page | Library rail |
+| --- | --- |
+| ![New tab page with the Omarchy wordmark](docs/newtab.png) | ![Library rail with grouped history rows](docs/library.png) |
 
-- **One monospace family** for the whole UI (bar, launcher, menus, tabs), ligatures off.
-- **Type scale:** 10px bold tracked captions, 11px small labels, 12px body, 13–14px titles.
-- **Spacing scale:** 4px base with 6/8/10/12px gaps; 10px rail inset, 6px tile gap.
-- **Control states:** 4% idle, 8% hover, 18% selected, 20% pressed foreground fills;
-  1px normal borders, accent left rails, no shadows, no rounding.
-- **Surfaces:** sidebar = lifted Omarchy bar surface; canvas/gutter = deep background;
-  popups = 95%-opaque background with a 2px gradient active border.
-- **Motion:** 140ms `cubic-bezier(0.23, 1, 0.32, 1)` ease-out.
-- **Focus:** page framed in a 10px gutter with hairline edge and accent corner ticks.
-- **Library panel:** dedicated `LIBRARY` rail, compact uppercase rows, accent
-  active state, borderless empty-state ledger, full-bleed footer.
-- **Favicons:** 16px crisp icons; missing/unloaded icons become 1-character monogram badges
-  inside a hairline plate instead of blank placeholder squares.
+## Requirements
+
+- Omarchy on Arch Linux.
+- Zen Browser installed at `/opt/zen-browser-bin`.
+- `python3`, `zip`, `unzip`, and `omarchy-theme-color`.
+
+You do not need root access. The installer copies Zen to `~/.local/opt/zen-omarchy`. It does not change `/opt/zen-browser-bin`.
 
 ## Install
 
 ```bash
-cd ~/Work/zen-omarchy
+git clone https://github.com/Natetgmaxwell/zen-omarchy.git
+cd zen-omarchy
 ./install.sh
 ```
 
-No sudo. The installer:
+Restart Zen one time after installation. The new process uses the fork runtime and the name `Zen Omarchy`. The theme and command palette work before the restart.
 
-1. Copies `/opt/zen-browser-bin` to `~/.local/opt/zen-omarchy` (the fork runtime).
-2. Patches the fork's `browser/omni.ja` with fork defaults and `Zen Omarchy`
-   branding (the upstream install is untouched).
-3. Installs the launcher, theme engine, Omarchy theme template + live hook,
-   icon, and `zen.desktop` entry (same desktop id, so external links keep
-   opening in Zen).
-4. Links existing Zen profiles' `chrome/userChrome.css` and `userContent.css` to
-   the rendered theme files.
-5. Renders the active theme and pushes it into a running Zen live.
+To update, pull the repository and run `./install.sh` again.
 
-Restart Zen once after install to switch from the upstream binary to the fork
-runtime. The live theme and command-palette pref work before restarting.
-
-## Keyboard
+## Use
 
 | Keys | Action |
-|---|---|
-| `Ctrl+L` | Centered command palette (URLs, search, switch tabs) |
-| `Ctrl+T` | New tab |
-| `Ctrl+W` | Close tab |
-| `Ctrl+Shift+T` | Reopen closed tab |
-| `Ctrl+Tab` | Recently used tabs (MRU) |
-| `Ctrl+R` / `F5` | Reload |
-| `Alt+Left` / `Alt+Right` | Back / forward |
-| `Ctrl+Shift+P` | New private window |
+| --- | --- |
+| `Ctrl+L` | Open the command palette |
+| `Ctrl+T` | Open a new tab |
+| `Ctrl+W` | Close the tab |
+| `Ctrl+Shift+T` | Reopen the closed tab |
+| `Ctrl+Tab` | Go to a recent tab |
+| `Ctrl+R` or `F5` | Reload the page |
+| `Alt+Left` or `Alt+Right` | Go back or forward |
+| `Ctrl+Shift+P` | Open a private window |
+
+The command palette searches the web, opens URLs, and switches tabs. It has no Quick Actions. Use `Ctrl+T` to open a new tab.
+
+The address bar keeps Zen's page actions on the right side. These include copy link, reader view, translate, and bookmark.
 
 ## Themes
 
-- Source template: `share/zen-userchrome.css.tpl`
-- Installed to: `~/.config/omarchy/themed/zen-userchrome.css.tpl`
-- Rendered to: `~/.local/state/omarchy/current/theme/zen-userchrome.css`
-- Live hook: `~/.config/omarchy/hooks/theme-set.d/zen-reload`
+Zen Omarchy does not have its own colors. It reads the active Omarchy theme.
 
-The hook registers the theme as an `AGENT_SHEET` scoped to
-`chrome://browser/content/browser.xhtml`, so live updates outrank the startup
-`userChrome.css` sheet and never touch web pages. `zen-omarchy-theme --ensure`
-runs before each launch to keep the rendered CSS in sync with the active
-Omarchy theme.
+- `share/zen-userchrome.css.tpl` styles the browser controls.
+- `share/zen-usercontent.css.tpl` styles the new tab page.
+- `bin/zen-omarchy-theme` renders both templates.
+- `~/.config/omarchy/hooks/theme-set.d/zen-reload` updates open Zen windows.
 
-## Layout
+Run `omarchy theme set` as usual. The browser controls and new tab page change at once. Each window uses the new theme without a restart.
 
-```
-bin/zen-omarchy             launcher (theme ensure + fork runtime + marionette)
-bin/zen-omarchy-theme       render active Omarchy palette into userChrome.css
-share/zen-userchrome.css.tpl
-share/zen-usercontent.css.tpl   new tab canvas
-share/zen-reload            Omarchy theme-set hook (chrome + content)
-share/firefox-omarchy-prefs.js  fork defaults appended to browser/omni.ja
-share/brand.ftl             fork branding
-share/zen.desktop.in        desktop entry template
-share/zen-omarchy.svg       icon
-install.sh
-```
+To change the style, edit the templates. Then run `./install.sh` again.
 
-## Elon's algorithm applied
+## Design notes
 
-- **Questioned requirements:** the URL bar stays in the sidebar? No — the
-  resting strip is a launcher; the palette takes over centered and dims the
-  page. New tab needs a button? No — keyboard only.
-- **Deleted:** the whole New Tab row, the footer new-tab `+`, duplicated token
-  blocks, unused palette tokens, duplicate tooltip/menupopup rules, repeated
-  font declarations, legacy newtab fallbacks, per-element radius overrides.
-- **Simplified:** the 247-line CSS specificity-boost parser in the live hook
-  became an 87-line `AGENT_SHEET` + `@-moz-document` hook; the template went
-  from 1,736 to 1,254 lines while gaining the command palette.
-- **Accelerated:** palette changes render in one launch and push live in one
-  Marionette call.
-- **Automated:** `install.sh` builds the runtime, patches omni.ja, installs the
-  theme pipeline and links profiles.
+- All browser text uses one monospace family.
+- Spacing uses a 4px base. Labels and captions are 9–10px, body text is 12px, and titles are 13–14px.
+- The interface has no rounded corners, blur, or shadows.
+- Idle controls use a 4% fill. Hover uses 8%. Selected uses 18%.
+- The sidebar is the lifted Omarchy bar surface. The page gutter is the deep background.
+- Command palette and menus use a 2px gradient border.
+- Missing favicons become monogram badges. They do not show blank squares.
+- The new tab page shows the real Omarchy wordmark as a theme-tinted mask.
+- The live theme hook uses an agent stylesheet for browser controls and one for the new tab page. It does not touch page content.
 
-## Uninstall
+## Files
 
-Remove the files the installer owns:
+| Path | Purpose |
+| --- | --- |
+| `install.sh` | Build the fork runtime and install all files |
+| `bin/zen-omarchy` | Start Zen Omarchy |
+| `bin/zen-omarchy-theme` | Render the active theme into CSS |
+| `share/zen-userchrome.css.tpl` | Browser control styles |
+| `share/zen-usercontent.css.tpl` | New tab page styles |
+| `share/zen-reload` | Live theme hook |
+| `share/firefox-omarchy-prefs.js` | Fork default settings |
+| `share/brand.ftl` | Fork name and branding |
+| `share/zen.desktop.in` | Desktop entry template |
+| `share/zen-omarchy.svg` | App icon |
+| `docs/` | Screenshots |
+
+## Remove
+
+Run these commands to remove Zen Omarchy. Your Zen profile and tabs stay.
 
 ```bash
 rm -rf ~/.local/opt/zen-omarchy
 rm -f ~/.local/bin/zen-omarchy ~/.local/bin/zen-omarchy-theme
-rm -f ~/.config/omarchy/themed/zen-userchrome.css.tpl ~/.config/omarchy/themed/zen-usercontent.css.tpl
+rm -f ~/.config/omarchy/themed/zen-userchrome.css.tpl
+rm -f ~/.config/omarchy/themed/zen-usercontent.css.tpl
 rm -f ~/.config/omarchy/hooks/theme-set.d/zen-reload
 rm -f ~/.local/share/applications/zen.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/zen-omarchy.svg
 ```
+
+## License
+
+Zen Omarchy uses the Mozilla Public License 2.0. See [LICENSE](LICENSE).
+
+Zen Browser is a separate project by the Zen OSS Team.
