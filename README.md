@@ -14,7 +14,7 @@ mouse-heavy browser chrome with an Omarchy-native layer:
   running Zen live via the `zen-reload` hook. No rounded corners, no blur, no
   transparency.
 - **Omarchy new tab canvas.** `Ctrl+T` lands on an ink start page with the
-  geometric mark, `ZEN OMARCHY` wordmark, and four keyboard cues.
+  Omarchy wordmark, a keyboard-first caption, and two core keyboard cues.
 - **Flat rail layout.** Workspace switcher, two-column pinned-tile shelf, crisp
   monospaced metadata, framed web content on an ink gutter.
 
@@ -33,6 +33,8 @@ The chrome follows the tokens Omarchy's own shell uses in `Commons/Style.qml`,
   popups = 95%-opaque background with a 2px gradient active border.
 - **Motion:** 140ms `cubic-bezier(0.23, 1, 0.32, 1)` ease-out.
 - **Focus:** page framed in a 10px gutter with hairline edge and accent corner ticks.
+- **Library panel:** dedicated `LIBRARY` rail, compact uppercase rows, accent
+  active state, borderless empty-state ledger, full-bleed footer.
 - **Favicons:** 16px crisp icons; missing/unloaded icons become 1-character monogram badges
   inside a hairline plate instead of blank placeholder squares.
 

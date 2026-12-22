@@ -1,6 +1,9 @@
 
 // ---- Zen Omarchy fork defaults ----
-// Command palette: click or Ctrl+L opens the centered Omarchy command bar.
+// Command palette: search, URL, tabs only — no redundant quick actions like "New Tab".
+pref("browser.urlbar.suggest.quickactions", false);
+pref("browser.urlbar.quickactions.enabled", false);
+pref("zen.urlbar.suggestions.quick-actions", false);
 pref("zen.urlbar.behavior", "float");
 pref("zen.urlbar.show-domain-only-in-sidebar", true);
 
