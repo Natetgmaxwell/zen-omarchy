@@ -878,21 +878,6 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
 :root:has(#urlbar[breakout-extend]) #zen-tabbox-wrapper { filter: brightness(0.45) saturate(0.78) !important; }
 :root:has(#urlbar[breakout-extend]) #zen-sidebar-top-buttons, :root:has(#urlbar[breakout-extend]) #titlebar { opacity: 0.35 !important; }
 #nav-bar #urlbar-container { position: relative !important; }
-#nav-bar #urlbar-container:has(#urlbar:not([breakout-extend]))::after {
-  content: "CTRL L" !important;
-  position: absolute !important;
-  right: 12px !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
-  z-index: 3 !important;
-  font-size: 9px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.10em !important;
-  color: var(--om-fg-muted) !important;
-  opacity: 0.9 !important;
-  pointer-events: none !important;
-}
-#nav-bar #urlbar-container:has(#urlbar:not([breakout-extend])):hover::after { color: var(--om-accent) !important; opacity: 1 !important; }
 #nav-bar #urlbar-container[breakout="true"]:has(#urlbar[zen-floating-urlbar="true"]) { background-color: transparent !important; }
 #nav-bar #urlbar-container[breakout="true"]:has(#urlbar[zen-floating-urlbar="true"])::after {
   content: "COMMAND MODE" !important;
@@ -937,7 +922,6 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
   color: inherit !important;
 }
 #urlbar .urlbar-input-box { padding-inline: 4px !important; }
-#urlbar:not([breakout-extend]) .urlbar-input-box { padding-inline: 4px 48px !important; }
 .urlbarView { color: var(--om-fg) !important; background-color: transparent !important; padding: 6px 0 8px !important; }
 .urlbarView-row { color: var(--om-fg) !important; border-block-color: transparent !important; transition: background-color var(--om-ease) !important; }
 .urlbarView-row:hover { background-color: var(--om-fill-hover) !important; }
