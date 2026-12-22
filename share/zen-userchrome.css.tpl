@@ -878,6 +878,7 @@ zen-workspace[active] .tabbrowser-tab:not([zen-empty-tab]) { counter-increment: 
 :root:has(#urlbar[breakout-extend]) #zen-tabbox-wrapper { filter: brightness(0.45) saturate(0.78) !important; }
 :root:has(#urlbar[breakout-extend]) #zen-sidebar-top-buttons, :root:has(#urlbar[breakout-extend]) #titlebar { opacity: 0.35 !important; }
 #nav-bar #urlbar-container { position: relative !important; }
+#nav-bar #urlbar-container:has(#urlbar:not([breakout-extend]))::after { content: none !important; }
 #nav-bar #urlbar-container[breakout="true"]:has(#urlbar[zen-floating-urlbar="true"]) { background-color: transparent !important; }
 #nav-bar #urlbar-container[breakout="true"]:has(#urlbar[zen-floating-urlbar="true"])::after {
   content: "COMMAND MODE" !important;
