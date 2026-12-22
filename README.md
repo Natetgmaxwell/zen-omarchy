@@ -11,6 +11,7 @@ Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's 
 - **Command palette.** Press `Ctrl+L` or click the address bar. The command palette opens in the center of the window. The page and the sidebar dim behind it.
 - **Keyboard first.** There is no New Tab button. Press `Ctrl+T` to open a new tab. The footer shows a small `CTRL T` hint.
 - **Live Omarchy themes.** Zen Omarchy uses the active Omarchy palette for the browser controls and the new tab page. Run `omarchy theme set` to change the theme. Open Zen windows update at once.
+- **Normal sign-in.** Zen Omarchy does not start Marionette or WebDriver. Google sign-in and other site checks accept the browser.
 - **Omarchy new tab page.** The new tab page shows the Omarchy wordmark on an ink canvas. It also shows two useful key hints: `Ctrl+L` and `Ctrl+Tab`.
 - **Pinned tabs.** Pinned tabs show as two-column tiles. Each tile has a 16px icon. If a site has no icon, the tile shows a letter badge.
 - **Library rail.** The Library has its own rail with a `LIBRARY` header, compact rows, and a clear active state.
@@ -65,7 +66,7 @@ Zen Omarchy does not have its own colors. It reads the active Omarchy theme.
 - `share/zen-userchrome.css.tpl` styles the browser controls.
 - `share/zen-usercontent.css.tpl` styles the new tab page.
 - `bin/zen-omarchy-theme` renders both templates.
-- `~/.config/omarchy/hooks/theme-set.d/zen-reload` updates open Zen windows.
+- `share/omarchy-theme.js` is built into the fork runtime. It watches the rendered theme CSS and updates open Zen windows.
 
 Run `omarchy theme set` as usual. The browser controls and new tab page change at once. Each window uses the new theme without a restart.
 
@@ -81,7 +82,7 @@ To change the style, edit the templates. Then run `./install.sh` again.
 - Command palette and menus use a 2px gradient border.
 - Missing favicons become monogram badges. They do not show blank squares.
 - The new tab page shows the real Omarchy wordmark as a theme-tinted mask.
-- The live theme hook uses an agent stylesheet for browser controls and one for the new tab page. It does not touch page content.
+- Live theme updates use an in-browser file watcher and agent stylesheets for browser controls and the new tab page. The browser never starts a Marionette or WebDriver session, so sign-in checks accept it.
 
 ## Files
 
@@ -92,7 +93,7 @@ To change the style, edit the templates. Then run `./install.sh` again.
 | `bin/zen-omarchy-theme` | Render the active theme into CSS |
 | `share/zen-userchrome.css.tpl` | Browser control styles |
 | `share/zen-usercontent.css.tpl` | New tab page styles |
-| `share/zen-reload` | Live theme hook |
+| `share/omarchy-theme.js` | Live theme watcher built into the fork runtime |
 | `share/firefox-omarchy-prefs.js` | Fork default settings |
 | `share/brand.ftl` | Fork name and branding |
 | `share/zen.desktop.in` | Desktop entry template |
@@ -108,7 +109,6 @@ rm -rf ~/.local/opt/zen-omarchy
 rm -f ~/.local/bin/zen-omarchy ~/.local/bin/zen-omarchy-theme
 rm -f ~/.config/omarchy/themed/zen-userchrome.css.tpl
 rm -f ~/.config/omarchy/themed/zen-usercontent.css.tpl
-rm -f ~/.config/omarchy/hooks/theme-set.d/zen-reload
 rm -f ~/.local/share/applications/zen.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/zen-omarchy.svg
 ```

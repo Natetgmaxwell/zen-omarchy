@@ -30,21 +30,41 @@ PY
 # so they are true fork defaults rather than a profile hack.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/defaults/preferences" "$tmp/localization/en-US/branding"
+mkdir -p "$tmp/defaults/preferences" "$tmp/localization/en-US/branding" \
+  "$tmp/chrome/browser/content/browser"
 unzip -p "$FORK/browser/omni.ja" defaults/preferences/firefox.js \
   > "$tmp/defaults/preferences/firefox.js"
 cat "$REPO/share/firefox-omarchy-prefs.js" >> "$tmp/defaults/preferences/firefox.js"
 cp "$REPO/share/brand.ftl" "$tmp/localization/en-US/branding/brand.ftl"
+unzip -p "$FORK/browser/omni.ja" chrome/browser/content/browser/browser.xhtml \
+  > "$tmp/chrome/browser/content/browser/browser.xhtml"
+python3 - "$tmp/chrome/browser/content/browser/browser.xhtml" <<'PY'
+import sys
+path = sys.argv[1]
+s = open(path, encoding="utf-8").read()
+needle = '<script src="chrome://browser/content/global-scripts.js"></script>'
+tag = '\n  <script src="chrome://browser/content/omarchy-theme.js"></script>'
+if tag not in s:
+    if needle not in s:
+        raise SystemExit("install.sh: browser.xhtml script anchor not found")
+    s = s.replace(needle, needle + tag, 1)
+    open(path, "w", encoding="utf-8").write(s)
+PY
+cp "$REPO/share/omarchy-theme.js" \
+  "$tmp/chrome/browser/content/browser/omarchy-theme.js"
 ( cd "$tmp" && zip -q -r "$FORK/browser/omni.ja" \
     defaults/preferences/firefox.js \
-    localization/en-US/branding/brand.ftl )
+    localization/en-US/branding/brand.ftl \
+    chrome/browser/content/browser/browser.xhtml \
+    chrome/browser/content/browser/omarchy-theme.js )
 
-say "Installing launcher, theme engine, template and live hook"
+say "Installing launcher, theme engine, templates and live theme watcher"
 install -Dm755 "$REPO/bin/zen-omarchy" "$HOME/.local/bin/zen-omarchy"
 install -Dm755 "$REPO/bin/zen-omarchy-theme" "$HOME/.local/bin/zen-omarchy-theme"
 install -Dm644 "$REPO/share/zen-userchrome.css.tpl" "$HOME/.config/omarchy/themed/zen-userchrome.css.tpl"
 install -Dm644 "$REPO/share/zen-usercontent.css.tpl" "$HOME/.config/omarchy/themed/zen-usercontent.css.tpl"
-install -Dm755 "$REPO/share/zen-reload" "$HOME/.config/omarchy/hooks/theme-set.d/zen-reload"
+# Live theme updates are built into browser.xhtml; remove the old Marionette hook.
+rm -f "$HOME/.config/omarchy/hooks/theme-set.d/zen-reload"
 
 say "Installing icon and desktop entry (keeps zen.desktop id for external links)"
 install -Dm644 "$REPO/share/zen-omarchy.svg" \
@@ -73,9 +93,8 @@ for profile in "$HOME"/.config/zen/*/; do
   echo "  ${profile%/}"
 done
 
-say "Rendering active Omarchy theme and pushing live if Zen is running"
+say "Rendering active Omarchy theme"
 "$HOME/.local/bin/zen-omarchy-theme"
-"$HOME/.config/omarchy/hooks/theme-set.d/zen-reload" || true
 
 cat <<EOF
 
@@ -83,7 +102,7 @@ Zen Omarchy installed.
   runtime   $FORK
   launcher  $HOME/.local/bin/zen-omarchy
   theme     $HOME/.config/omarchy/themed/zen-userchrome.css.tpl
-  hook      $HOME/.config/omarchy/hooks/theme-set.d/zen-reload
+  watcher   built into the fork runtime (live themes, no WebDriver)
 
 Keyboard: Ctrl+L command palette · Ctrl+T new tab · Ctrl+W close tab
 Restart Zen once to switch from the old binary to this fork runtime.

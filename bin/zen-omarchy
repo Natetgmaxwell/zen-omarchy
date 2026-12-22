@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Zen Omarchy · launch the Omarchy fork with its live theme channel enabled.
+# Zen Omarchy · launch the Omarchy fork.
 set -euo pipefail
-
-export MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1
 
 # Keep chrome/userChrome.css current with the active Omarchy palette.
 "$HOME/.local/bin/zen-omarchy-theme" --ensure >/dev/null 2>&1 || true
 
-exec "$HOME/.local/opt/zen-omarchy/zen-bin" --marionette "$@"
+exec "$HOME/.local/opt/zen-omarchy/zen-bin" "$@"
