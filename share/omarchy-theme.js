@@ -19,29 +19,23 @@
     chromeText: null,
     contentText: null,
   });
+  const applied = { chromeText: null, contentText: null };
 
   function replace(key, body) {
     const previous = Services[key];
+    if (previous) {
+      try {
+        sss.unregisterSheet(Services.io.newURI(previous), AGENT);
+      } catch (e) {}
+      Services[key] = null;
+    }
     if (!body || !body.trim()) {
-      if (previous) {
-        try {
-          sss.unregisterSheet(Services.io.newURI(previous), AGENT);
-        } catch (e) {}
-        Services[key] = null;
-      }
       return;
     }
     const uri = Services.io.newURI(
       "data:text/css;charset=utf-8," + encodeURIComponent(body)
     );
-    // Register the new sheet before dropping the old one, so a failed reload
-    // never leaves an open window unstyled.
     sss.loadAndRegisterSheet(uri, AGENT);
-    if (previous && previous !== uri.spec) {
-      try {
-        sss.unregisterSheet(Services.io.newURI(previous), AGENT);
-      } catch (e) {}
-    }
     Services[key] = uri.spec;
   }
 
@@ -54,8 +48,14 @@
   }
 
   let busy = false;
-  async function refresh() {
+  let queuedForce = false;
+
+  async function refresh(force = false) {
+    if (document.hidden) {
+      return;
+    }
     if (busy) {
+      queuedForce ||= force;
       return;
     }
     busy = true;
@@ -64,31 +64,65 @@
         read(paths.chrome),
         read(paths.content),
       ]);
-      if (chromeCss?.trim() && chromeCss !== shared.chromeText) {
-        try {
-          replace(
-            "__omarchyZenLiveSheet",
-            '@-moz-document url("chrome://browser/content/browser.xhtml") {\n' +
-              chromeCss +
-              "\n}"
-          );
-          shared.chromeText = chromeCss;
-        } catch (e) {}
+      if (chromeCss?.trim() && (force || chromeCss !== applied.chromeText)) {
+        const alreadyLoaded =
+          !force &&
+          shared.chromeText === chromeCss &&
+          !!Services.__omarchyZenLiveSheet;
+        if (alreadyLoaded) {
+          applied.chromeText = chromeCss;
+        } else {
+          try {
+            replace(
+              "__omarchyZenLiveSheet",
+              '@-moz-document url("chrome://browser/content/browser.xhtml") {\n' +
+                chromeCss +
+                "\n}"
+            );
+            shared.chromeText = chromeCss;
+            applied.chromeText = chromeCss;
+          } catch (e) {}
+        }
       }
-      if (contentCss?.trim() && contentCss !== shared.contentText) {
-        try {
-          replace("__omarchyZenLiveContentSheet", contentCss);
-          shared.contentText = contentCss;
-        } catch (e) {}
+      if (contentCss?.trim() && (force || contentCss !== applied.contentText)) {
+        const alreadyLoaded =
+          !force &&
+          shared.contentText === contentCss &&
+          !!Services.__omarchyZenLiveContentSheet;
+        if (alreadyLoaded) {
+          applied.contentText = contentCss;
+        } else {
+          try {
+            replace("__omarchyZenLiveContentSheet", contentCss);
+            shared.contentText = contentCss;
+            applied.contentText = contentCss;
+          } catch (e) {}
+        }
       }
     } finally {
       busy = false;
+      if (queuedForce) {
+        queuedForce = false;
+        refresh(true);
+      }
     }
   }
 
+  const schedule = (force) => window.setTimeout(() => refresh(force), 120);
+
   refresh();
   const timer = window.setInterval(refresh, 750);
-  window.addEventListener("unload", () => window.clearInterval(timer), {
-    once: true,
+  window.addEventListener("focus", () => schedule(false));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      schedule(true);
+    }
   });
+  window.addEventListener(
+    "unload",
+    () => {
+      window.clearInterval(timer);
+    },
+    { once: true }
+  );
 })();

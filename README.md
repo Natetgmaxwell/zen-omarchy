@@ -82,7 +82,7 @@ To change the style, edit the templates. Then run `./install.sh` again.
 - Command palette and menus use a 2px gradient border.
 - Missing favicons become monogram badges. They do not show blank squares.
 - The new tab page shows the real Omarchy wordmark as a theme-tinted mask.
-- Live theme updates use an in-browser file watcher and agent stylesheets for browser controls and the new tab page. The browser never starts a Marionette or WebDriver session, so sign-in checks accept it.
+- Live theme updates use an in-browser file watcher and agent stylesheets for browser controls and the new tab page. Visible windows update at once. Hidden windows sync when shown. The browser never starts a Marionette or WebDriver session, so sign-in checks accept it.
 
 ## Files
 
