@@ -3,6 +3,19 @@
 set -euo pipefail
 
 # Keep chrome/userChrome.css current with the active Omarchy palette.
-"$HOME/.local/bin/zen-omarchy-theme" --ensure >/dev/null 2>&1 || true
+# A warm path only needs mtime checks; starting Python here costs ~35ms
+# before the browser can exec. Render only when a sheet is missing or older
+# than its template or the active palette.
+state="$HOME/.local/state/omarchy/current/theme"
+themed="$HOME/.config/omarchy/themed"
+colors="$state/colors.toml"
+for name in zen-userchrome zen-usercontent; do
+  out="$state/$name.css"
+  tpl="$themed/$name.css.tpl"
+  if [[ ! -f $out || ! -f $tpl || ! -f $colors || $out -ot $tpl || $out -ot $colors ]]; then
+    "$HOME/.local/bin/zen-omarchy-theme" >/dev/null 2>&1 || true
+    break
+  fi
+done
 
 exec "$HOME/.local/opt/zen-omarchy/zen-bin" "$@"
