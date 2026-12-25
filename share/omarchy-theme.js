@@ -15,11 +15,38 @@
     content: `${themeDir}/zen-usercontent.css`,
   };
 
+  function localFile(path) {
+    const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    file.initWithPath(path);
+    return file;
+  }
+
+  const files = {
+    chrome: localFile(paths.chrome),
+    content: localFile(paths.content),
+  };
+
+  // A theme render replaces both CSS files. Reading and decoding ~70KB every
+  // 750ms is wasted work when the files have not changed; a synchronous stat
+  // costs microseconds, so poll the stamps and only read on a change.
+  function stamp(file) {
+    try {
+      return `${file.lastModifiedTime}:${file.fileSize}`;
+    } catch (e) {
+      return null;
+    }
+  }
+
   const shared = (Services.__omarchyZenThemeState ||= {
     chromeText: null,
     contentText: null,
   });
-  const applied = { chromeText: null, contentText: null };
+  const seen = {
+    chromeStamp: null,
+    contentStamp: null,
+    chromeText: null,
+    contentText: null,
+  };
 
   function replace(key, body) {
     const previous = Services[key];
@@ -48,80 +75,137 @@
   }
 
   let busy = false;
-  let queuedForce = false;
+  let queued = false;
 
-  async function refresh(force = false) {
+  async function refresh() {
     if (document.hidden) {
       return;
     }
     if (busy) {
-      queuedForce ||= force;
+      queued = true;
       return;
     }
     busy = true;
     try {
-      const [chromeCss, contentCss] = await Promise.all([
-        read(paths.chrome),
-        read(paths.content),
-      ]);
-      if (chromeCss?.trim() && (force || chromeCss !== applied.chromeText)) {
-        const alreadyLoaded =
-          !force &&
-          shared.chromeText === chromeCss &&
-          !!Services.__omarchyZenLiveSheet;
-        if (alreadyLoaded) {
-          applied.chromeText = chromeCss;
-        } else {
-          try {
-            replace(
-              "__omarchyZenLiveSheet",
-              '@-moz-document url("chrome://browser/content/browser.xhtml") {\n' +
-                chromeCss +
-                "\n}"
-            );
-            shared.chromeText = chromeCss;
-            applied.chromeText = chromeCss;
-          } catch (e) {}
+      const chromeStamp = stamp(files.chrome);
+      const contentStamp = stamp(files.content);
+      const chromeChanged =
+        chromeStamp !== null && chromeStamp !== seen.chromeStamp;
+      const contentChanged =
+        contentStamp !== null && contentStamp !== seen.contentStamp;
+      if (!chromeChanged && !contentChanged) {
+        return;
+      }
+
+      if (chromeChanged) {
+        const chromeCss = await read(paths.chrome);
+        if (chromeCss !== null) {
+          if (chromeCss.trim() && chromeCss !== seen.chromeText) {
+            const alreadyLoaded =
+              shared.chromeText === chromeCss &&
+              !!Services.__omarchyZenLiveSheet;
+            if (!alreadyLoaded) {
+              try {
+                replace(
+                  "__omarchyZenLiveSheet",
+                  '@-moz-document url("chrome://browser/content/browser.xhtml") {\n' +
+                    chromeCss +
+                    "\n}"
+                );
+                shared.chromeText = chromeCss;
+              } catch (e) {
+                // Leave the old stamp in place so the next tick retries.
+                throw e;
+              }
+            }
+            seen.chromeText = chromeCss;
+          }
+          seen.chromeStamp = chromeStamp;
         }
       }
-      if (contentCss?.trim() && (force || contentCss !== applied.contentText)) {
-        const alreadyLoaded =
-          !force &&
-          shared.contentText === contentCss &&
-          !!Services.__omarchyZenLiveContentSheet;
-        if (alreadyLoaded) {
-          applied.contentText = contentCss;
-        } else {
-          try {
-            replace("__omarchyZenLiveContentSheet", contentCss);
-            shared.contentText = contentCss;
-            applied.contentText = contentCss;
-          } catch (e) {}
+
+      if (contentChanged) {
+        const contentCss = await read(paths.content);
+        if (contentCss !== null) {
+          if (contentCss.trim() && contentCss !== seen.contentText) {
+            const alreadyLoaded =
+              shared.contentText === contentCss &&
+              !!Services.__omarchyZenLiveContentSheet;
+            if (!alreadyLoaded) {
+              try {
+                replace("__omarchyZenLiveContentSheet", contentCss);
+                shared.contentText = contentCss;
+              } catch (e) {
+                throw e;
+              }
+            }
+            seen.contentText = contentCss;
+          }
+          seen.contentStamp = contentStamp;
         }
       }
     } finally {
       busy = false;
-      if (queuedForce) {
-        queuedForce = false;
-        refresh(true);
+      if (queued) {
+        queued = false;
+        refresh();
       }
     }
   }
 
-  const schedule = (force) => window.setTimeout(() => refresh(force), 120);
+  let pollTimer = null;
+  let scheduleTimer = null;
+
+  function schedule() {
+    if (scheduleTimer !== null) {
+      return;
+    }
+    scheduleTimer = window.setTimeout(() => {
+      scheduleTimer = null;
+      refresh();
+    }, 120);
+  }
+
+  function startPolling() {
+    if (pollTimer === null) {
+      pollTimer = window.setInterval(refresh, 750);
+    }
+  }
+
+  function stopPolling() {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function syncVisibility() {
+    if (document.hidden) {
+      stopPolling();
+      if (scheduleTimer !== null) {
+        window.clearTimeout(scheduleTimer);
+        scheduleTimer = null;
+      }
+      return;
+    }
+    startPolling();
+    schedule();
+  }
 
   refresh();
-  const timer = window.setInterval(refresh, 750);
-  window.addEventListener("focus", () => schedule(false));
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      schedule(true);
-    }
-  });
+  if (!document.hidden) {
+    startPolling();
+  }
+  window.addEventListener("focus", schedule);
+  document.addEventListener("visibilitychange", syncVisibility);
   window.addEventListener(
     "unload",
     () => {
-      window.clearInterval(timer);
+      stopPolling();
+      if (scheduleTimer !== null) {
+        window.clearTimeout(scheduleTimer);
+        scheduleTimer = null;
+      }
     },
     { once: true }
   );
