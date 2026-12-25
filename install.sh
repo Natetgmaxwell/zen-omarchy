@@ -26,6 +26,23 @@ s = s.replace("Name=Zen\n", "Name=Zen Omarchy\n").replace("Vendor=Mozilla\n", "V
 open(path, "w", encoding="utf-8").write(s)
 PY
 
+# Omarchy routes links through omarchy-browser.desktop, so a browser's own
+# default check always sees omarchy-launch-browser and keeps prompting.
+# Match Omarchy's browser policy by disabling the check in the fork runtime.
+python3 - "$FORK/distribution/policies.json" <<'PY'
+import json, os, sys
+path = sys.argv[1]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+try:
+    data = json.load(open(path, encoding="utf-8"))
+except FileNotFoundError:
+    data = {}
+data.setdefault("policies", {})["DontCheckDefaultBrowser"] = True
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+PY
+
 # Fork defaults and branding live inside browser/omni.ja's firefox.js/brand.ftl,
 # so they are true fork defaults rather than a profile hack.
 tmp="$(mktemp -d)"
