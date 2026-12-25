@@ -12,6 +12,9 @@ pref("zen.tabs.show-newtab-vertical", false);
 pref("zen.view.show-newtab-button-top", false);
 pref("zen.view.show-clear-tabs-button", false);
 
+// Web apps: Firefox Taskbar Tabs, styled as pure page windows by the theme.
+pref("browser.taskbarTabs.enabled", true);
+
 // Flat, opaque Omarchy chrome.
 pref("zen.view.window.scheme", 0);
 pref("zen.theme.acrylic-sidebar", false);

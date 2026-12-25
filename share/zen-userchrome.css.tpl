@@ -1400,3 +1400,26 @@ findbar checkbox, findbar label { color: var(--om-fg) !important; font-size: 12p
     border-top: none !important;
   }
 }
+
+/* 17. Taskbar Tab web apps — pure page canvas, no sidebar, toolbar or frame */
+:root[taskbartab] #navigator-toolbox,
+:root[taskbartab] #zen-sidebar-splitter,
+:root[taskbartab] #zen-appcontent-navbar-container,
+:root[taskbartab] #nav-bar {
+  display: none !important;
+}
+:root[taskbartab] #main-window,
+:root[taskbartab] #browser,
+:root[taskbartab] #zen-main-app-wrapper,
+:root[taskbartab] #zen-appcontent-wrapper {
+  background-color: var(--om-bg) !important;
+}
+:root[taskbartab] #zen-tabbox-wrapper {
+  margin: 0 !important;
+}
+:root[taskbartab] #zen-tabbox-wrapper::after {
+  display: none !important;
+}
+:root[taskbartab] .browserSidebarContainer:not(.zen-glance-overlay) {
+  outline: none !important;
+}

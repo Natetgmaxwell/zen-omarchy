@@ -16,6 +16,7 @@ Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's 
 - **Pinned tabs.** Pinned tabs show as two-column tiles. Each tile has a 16px icon. If a site has no icon, the tile shows a letter badge.
 - **Library rail.** The Library has its own rail with a `LIBRARY` header, compact rows, and a clear active state.
 - **Framed page.** Web content sits in a square frame with a 10px gutter and small accent corner marks.
+- **Pure-page web apps.** Firefox Taskbar Tabs (Web Apps) are enabled by default. Their windows hide the sidebar, toolbar, gutter, and frame, so an installed web app is just its page in its own window.
 - **No page changes.** Zen Omarchy styles the browser only. Web pages keep their own colors, fonts, and layout.
 
 | New tab page | Library rail |
