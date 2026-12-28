@@ -6,12 +6,35 @@
 -- otherwise Omarchy's standard active/inactive transparency applies. Omarchy's
 -- window-opaque and window-glassy toggles load after this module and still
 -- override the result.
+--
+-- The same module re-renders Zen's CSS when Hyprland reloads its config or
+-- starts, because corner radius and panel gaps come from live Hyprland options
+-- and do not change any theme file.
+
+local home = os.getenv("HOME") or ""
+
+local function render_theme()
+  if hl and hl.exec_cmd then
+    local local_bin = home .. "/.local/bin/zen-omarchy-theme"
+    local quoted = "'" .. local_bin:gsub("'", "'\\''") .. "'"
+    hl.exec_cmd(
+      "if command -v zen-omarchy-theme >/dev/null 2>&1; then"
+        .. " zen-omarchy-theme >/dev/null 2>&1"
+        .. "; elif [ -x " .. quoted .. " ]; then"
+        .. " " .. quoted .. " >/dev/null 2>&1"
+        .. "; fi"
+    )
+  end
+end
+
+if hl and hl.on then
+  hl.on("hyprland.start", render_theme)
+  hl.on("config.reloaded", render_theme)
+end
 
 if not (o and o.transparent_window) then
   return
 end
-
-local home = os.getenv("HOME") or ""
 
 local function trim(value)
   return (value or ""):match("^%s*(.-)%s*$")

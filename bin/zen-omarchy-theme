@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Render the active Omarchy palette into Zen Omarchy's chrome + new tab CSS."""
+"""Render active Omarchy palette, shell tokens and Hyprland rounding into Zen CSS."""
+import errno
+import fcntl
+import json
+import math
 import os
 import re
 import subprocess
@@ -10,29 +14,943 @@ home = os.path.expanduser("~")
 state = os.path.join(home, ".local/state/omarchy/current/theme")
 themed = os.path.join(home, ".config/omarchy/themed")
 colors_path = os.path.join(state, "colors.toml")
+theme_shell_path = os.path.join(state, "shell.toml")
+user_shell_path = os.path.join(home, ".config/omarchy/shell.toml")
+lock_path = os.path.join(home, ".cache/zen-omarchy-theme.lock")
 names = ("zen-userchrome", "zen-usercontent")
+
 
 def paths(name):
     return os.path.join(themed, name + ".css.tpl"), os.path.join(state, name + ".css")
 
+
+def mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0
+
+
 def up_to_date(out, tpl):
-    return os.path.exists(out) and os.path.getmtime(out) >= max(
-        os.path.getmtime(tpl), os.path.getmtime(colors_path)
+    return os.path.exists(out) and mtime(out) >= max(
+        mtime(tpl),
+        mtime(colors_path),
+        mtime(theme_shell_path),
+        mtime(user_shell_path),
     )
 
-ensure_only = "--ensure" in sys.argv[1:]
-if ensure_only and all(up_to_date(paths(n)[1], paths(n)[0]) for n in names):
-    sys.exit(0)
+
+# ---------------------------------------------------------------- shell.toml
+
+def parse_shell(raw):
+    """Mirror Color.qml parseShell; values stay strings and user values win."""
+    parsed = {}
+    section = ""
+    string_kv = re.compile(r'^([A-Za-z0-9_-]+)\s*=\s*["\']([^"\']+)["\']\s*(#.*)?$')
+    num_kv = re.compile(r"^([A-Za-z0-9_-]+)\s*=\s*(-?\d+(?:\.\d+)?)\s*(#.*)?$")
+    width_kv = re.compile(
+        r"^([A-Za-z0-9_-]+)\s*=\s*(-?\d+(?:\.\d+)?(?:\s+-?\d+(?:\.\d+)?){1,3})\s*(#.*)?$"
+    )
+    bare_kv = re.compile(r"^([A-Za-z0-9_-]+)\s*=\s*([A-Za-z][A-Za-z0-9_-]*)\s*(#.*)?$")
+    for line in str(raw or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = re.match(r"^\[([A-Za-z0-9_-]+)\]\s*(#.*)?$", line)
+        if match:
+            section = match.group(1)
+            continue
+        if not section:
+            continue
+        kv = string_kv.match(line) or num_kv.match(line) or width_kv.match(line) or bare_kv.match(line)
+        if kv:
+            parsed[section + "." + kv.group(1)] = kv.group(2)
+    return parsed
+
+
+def read_shell_dict():
+    theme = parse_shell(
+        open(theme_shell_path, encoding="utf-8").read() if os.path.exists(theme_shell_path) else ""
+    )
+    user = parse_shell(
+        open(user_shell_path, encoding="utf-8").read() if os.path.exists(user_shell_path) else ""
+    )
+    merged = dict(theme)
+    merged.update(user)
+    return merged
+
+
+shell = read_shell_dict()
+
+# ---------------------------------------------------------------- numbers
+
+def js_round(value):
+    return math.floor(value + 0.5) if value >= 0 else math.ceil(value - 0.5)
+
+
+def clamp(value, low, high):
+    return max(low, min(high, value))
+
+
+def clamp_alpha(value):
+    return clamp(float(value), 0.0, 1.0)
+
+
+def bool_token(value, fallback):
+    if value is None:
+        return fallback
+    text = str(value).strip().lower()
+    if text in ("true", "1", "yes", "on"):
+        return True
+    if text in ("false", "0", "no", "off"):
+        return False
+    return fallback
+
+
+def style_num(key, fallback):
+    raw = shell.get("controls." + key)
+    if raw is None or raw == "":
+        return fallback
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return fallback
+    return value if math.isfinite(value) else fallback
+
+
+def style_alpha(key, fallback):
+    return clamp_alpha(style_num(key, fallback))
+
+
+def style_string(key, fallback):
+    raw = shell.get("controls." + key)
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return fallback
+
+
+def pick_alpha(key, fallback):
+    raw = shell.get(key)
+    if raw is None or raw == "":
+        return clamp_alpha(fallback)
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return clamp_alpha(fallback)
+    return clamp_alpha(value) if math.isfinite(value) else clamp_alpha(fallback)
+
+
+def fmt_num(value):
+    text = f"{float(value):.4f}".rstrip("0").rstrip(".")
+    return text if text not in ("", "-0") else "0"
+
+
+def px(value):
+    return fmt_num(value) + "px"
+
+
+# ---------------------------------------------------------------- colors
+
+def parse_color(value):
+    """Return (r, g, b, a) with 0..255 rgb and 0..1 alpha, or None."""
+    s = str(value or "").strip()
+    m = re.match(r"^#([0-9A-Fa-f]{3})$", s)
+    if m:
+        h = m.group(1)
+        return (int(h[0] * 2, 16), int(h[1] * 2, 16), int(h[2] * 2, 16), 1.0)
+    m = re.match(r"^#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?$", s)
+    if m:
+        h = m.group(1)
+        a = int(m.group(2), 16) / 255.0 if m.group(2) else 1.0
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
+    m = re.match(r"^[Rr][Gg][Bb]\(([0-9A-Fa-f]{6})\)$", s)
+    if m:
+        h = m.group(1)
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 1.0)
+    m = re.match(r"^[Rr][Gg][Bb][Aa]\(([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})\)$", s)
+    if m:
+        h = m.group(1)
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(m.group(2), 16) / 255.0)
+    m = re.match(r"^[Rr][Gg][Bb]\(([0-9]+),([0-9]+),([0-9]+)\)$", s)
+    if m:
+        return tuple(min(255, int(m.group(i))) for i in (1, 2, 3)) + (1.0,)
+    m = re.match(r"^[Rr][Gg][Bb][Aa]\(([0-9]+),([0-9]+),([0-9]+),([0-9.]+)\)$", s)
+    if m:
+        return (
+            min(255, int(m.group(1))),
+            min(255, int(m.group(2))),
+            min(255, int(m.group(3))),
+            clamp_alpha(float(m.group(4))),
+        )
+    m = re.match(r"^0x([0-9A-Fa-f]{2})([0-9A-Fa-f]{6})$", s)
+    if m:
+        h = m.group(2)
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(m.group(1), 16) / 255.0)
+    return None
+
+
+def css_color(color):
+    if color is None:
+        return "transparent"
+    r, g, b, a = color
+    return f"rgba({int(round(r))}, {int(round(g))}, {int(round(b))}, {fmt_num(clamp_alpha(a))})"
+
+
+def mul_alpha(color, alpha):
+    if color is None:
+        return None
+    return (color[0], color[1], color[2], clamp_alpha(color[3] * alpha))
+
+
+def set_alpha(color, alpha):
+    if color is None:
+        return None
+    return (color[0], color[1], color[2], clamp_alpha(alpha))
+
+
+def composite(fg, bg):
+    fa = clamp_alpha(fg[3])
+    ba = clamp_alpha(bg[3])
+    out_a = fa + ba * (1.0 - fa)
+    if out_a <= 0:
+        return (0, 0, 0, 0.0)
+    r = (fg[0] * fa + bg[0] * ba * (1.0 - fa)) / out_a
+    g = (fg[1] * fa + bg[1] * ba * (1.0 - fa)) / out_a
+    b = (fg[2] * fa + bg[2] * ba * (1.0 - fa)) / out_a
+    return (r, g, b, out_a)
+
+
+def mix(a, b, weight):
+    """CSS color-mix(in srgb): weight is the share of a."""
+    w = clamp_alpha(weight)
+    if a is None or b is None:
+        return a or b
+    return (
+        a[0] * w + b[0] * (1.0 - w),
+        a[1] * w + b[1] * (1.0 - w),
+        a[2] * w + b[2] * (1.0 - w),
+        a[3] * w + b[3] * (1.0 - w),
+    )
+
+
+# ---------------------------------------------------------------- palette
 
 try:
-    raw = subprocess.check_output(
+    raw_colors = subprocess.check_output(
         ["omarchy-theme-color", "--file", colors_path, "--all"], text=True
     )
 except (OSError, subprocess.CalledProcessError) as exc:
     print(f"zen-omarchy-theme: {exc}", file=sys.stderr)
     sys.exit(1)
 
-colors = dict(line.split("\t", 1) for line in raw.splitlines() if "\t" in line)
+colors = dict(line.split("\t", 1) for line in raw_colors.splitlines() if "\t" in line)
+
+PALETTE = {
+    "foreground": colors.get("foreground") or colors.get("color7") or "#cacccc",
+    "text": colors.get("foreground") or colors.get("color7") or "#cacccc",
+    "background": colors.get("background") or colors.get("color0") or "#101315",
+    "accent": colors.get("accent") or colors.get("color4") or "#cacccc",
+    "urgent": colors.get("red") or colors.get("color1") or colors.get("accent") or "#a55555",
+    "muted": colors.get("muted") or colors.get("color8") or colors.get("foreground") or "#707880",
+    "warning": colors.get("yellow") or colors.get("color3") or "#c4a35a",
+}
+
+
+def resolve_value_ref(raw):
+    s = str(raw or "").strip()
+    seen = set()
+    while re.match(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$", s) and s not in seen:
+        seen.add(s)
+        nxt = shell.get(s)
+        if nxt is None or str(nxt).strip() == "":
+            break
+        s = str(nxt).strip()
+    return s
+
+
+def first_color_token(value):
+    for part in str(value or "").strip().split():
+        if not re.match(r"^-?\d+(?:\.\d+)?deg$", part):
+            return part
+    return str(value or "").strip()
+
+
+def role_color(token):
+    role = str(token or "").strip().lower()
+    if role in ("foreground", "text"):
+        return parse_color(PALETTE["foreground"])
+    if role == "accent":
+        return parse_color(PALETTE["accent"])
+    if role == "urgent":
+        return parse_color(PALETTE["urgent"])
+    if role == "muted":
+        return parse_color(PALETTE["muted"])
+    if role == "warning":
+        return parse_color(PALETTE["warning"])
+    if role == "background":
+        return parse_color(PALETTE["background"])
+    if role == "transparent":
+        return (0, 0, 0, 0.0)
+    return None
+
+
+def to_color(fallback):
+    if fallback is None or not isinstance(fallback, str):
+        return fallback
+    role = fallback.strip().lower()
+    if role in ("foreground", "text", "accent", "urgent", "muted", "warning", "background", "transparent"):
+        return role_color(role)
+    return parse_color(fallback)
+
+
+def flat_color(raw, fallback):
+    fallback_color = to_color(fallback)
+    text = resolve_value_ref(raw)
+    token = first_color_token(text)
+    seen = set()
+    while token.lower() not in (
+        "foreground",
+        "text",
+        "accent",
+        "urgent",
+        "muted",
+        "warning",
+        "background",
+        "transparent",
+    ):
+        key = token.lower()
+        if key in seen or key not in shell:
+            break
+        seen.add(key)
+        nxt = resolve_value_ref(shell[key])
+        if nxt == token:
+            break
+        token = first_color_token(nxt)
+    resolved = role_color(token)
+    if resolved is not None:
+        return set_alpha(resolved, resolved[3])
+    parsed = parse_color(token)
+    if parsed is not None:
+        return parsed
+    return fallback_color
+
+
+def resolve_shell_color(value, fallback):
+    return flat_color(value, fallback)
+
+
+def composed(color_key, alpha_key, fallback, alpha_fallback):
+    base = flat_color(shell.get(color_key, ""), fallback)
+    alpha = pick_alpha(alpha_key, alpha_fallback)
+    return set_alpha(base, alpha)
+
+
+# ---------------------------------------------------------------- borders
+
+def parse_gradient(raw, opacity, fallback_color=None):
+    text = str(raw or "").strip()
+    stops = []
+    angle = 0.0
+    if text:
+        for part in text.split():
+            m = re.match(r"^(-?\d+(?:\.\d+)?)deg$", part)
+            if m:
+                angle = float(m.group(1))
+                continue
+            token = first_color_token(resolve_value_ref(part)) if "." in part else part
+            color = role_color(token)
+            if color is None:
+                color = parse_color(token)
+            if color is None:
+                color = fallback_color
+            if color is not None:
+                stops.append(mul_alpha(color, opacity))
+    if not stops and fallback_color is not None:
+        stops = [mul_alpha(fallback_color, opacity)]
+    return {
+        "colors": stops,
+        "angle": angle,
+        "enabled": len(stops) > 1,
+    }
+
+
+def border_value(raw, fallback_color, opacity, legacy_raw=""):
+    fallback = mul_alpha(fallback_color, opacity) if fallback_color is not None else None
+    text = str(raw or "").strip()
+    primary = parse_gradient(text, opacity, fallback_color) if text else {
+        "colors": [fallback] if fallback is not None else [],
+        "angle": 0.0,
+        "enabled": False,
+    }
+    color = primary["colors"][0] if primary["colors"] else fallback
+    gradient = primary if primary["enabled"] else {"colors": [], "angle": 0.0, "enabled": False}
+    legacy = str(legacy_raw or "").strip()
+    if not gradient["enabled"] and legacy:
+        parsed = parse_gradient(legacy, opacity, color)
+        if parsed["enabled"]:
+            gradient = parsed
+    return {"color": color, "gradient": gradient}
+
+
+def parse_widths(value, fallback):
+    fb = float(fallback) if fallback is not None and math.isfinite(float(fallback)) and float(fallback) >= 0 else 0.0
+    if value is None or str(value).strip() == "":
+        return {"top": fb, "right": fb, "bottom": fb, "left": fb}
+    parts = re.findall(r"-?\d+(?:\.\d+)?", str(value))[:4]
+    nums = []
+    for part in parts:
+        n = float(part)
+        nums.append(n if math.isfinite(n) and n > 0 else 0.0)
+    if not nums:
+        nums = [fb]
+    if len(nums) == 1:
+        return {"top": nums[0], "right": nums[0], "bottom": nums[0], "left": nums[0]}
+    if len(nums) == 2:
+        return {"top": nums[0], "right": nums[1], "bottom": nums[0], "left": nums[1]}
+    if len(nums) == 3:
+        return {"top": nums[0], "right": nums[1], "bottom": nums[2], "left": nums[1]}
+    return {"top": nums[0], "right": nums[1], "bottom": nums[2], "left": nums[3]}
+
+
+def side_override_width(value):
+    if value is None or str(value).strip() == "":
+        return None
+    m = re.search(r"-?\d+(?:\.\d+)?", str(value))
+    if not m:
+        return 0.0
+    n = float(m.group(0))
+    return max(0.0, n) if math.isfinite(n) else 0.0
+
+
+def width_shorthand(widths, unit="px"):
+    vals = [widths["top"], widths["right"], widths["bottom"], widths["left"]]
+    if unit == "px":
+        return " ".join(px(v) for v in vals)
+    return " ".join(fmt_num(v) for v in vals)
+
+
+def gradient_css(gradient, solid_color):
+    colors_list = gradient["colors"] if gradient and gradient.get("enabled") else []
+    if len(colors_list) > 1:
+        angle = gradient.get("angle", 0.0) + 90.0
+        stops = ", ".join(css_color(c) for c in colors_list)
+        return f"linear-gradient({fmt_num(angle)}deg, {stops})"
+    color = css_color(solid_color)
+    return f"linear-gradient({color}, {color})"
+
+
+def surface_value(section, key):
+    raw = shell.get(f"{section}.{key}")
+    return "" if raw is None else str(raw).strip()
+
+
+def surface_value_or(section, keys):
+    for key in keys:
+        raw = surface_value(section, key)
+        if raw:
+            return raw
+    return ""
+
+
+def surface_widths(section, token, fallback_width):
+    if token == "border":
+        base = surface_value_or(section, ["border-width"])
+        side_keys = {
+            "top": ["border-width-top"],
+            "right": ["border-width-right"],
+            "bottom": ["border-width-bottom"],
+            "left": ["border-width-left"],
+        }
+    else:
+        base = surface_value_or(section, [token + "-width", "border-width"])
+        side_keys = {
+            side: [token + "-width-" + side, "border-width-" + side]
+            for side in ("top", "right", "bottom", "left")
+        }
+    widths = parse_widths(base, fallback_width)
+    for side in ("top", "right", "bottom", "left"):
+        for key in side_keys[side]:
+            override = side_override_width(surface_value(section, key))
+            if override is not None:
+                widths[side] = override
+                break
+    return widths
+
+
+def surface_spec(section, token, fallback_color, fallback_width):
+    opacity = pick_alpha(f"{section}.{token}-alpha", 1.0)
+    if token == "border":
+        legacy_raw = surface_value_or(section, ["border-gradient"])
+    else:
+        legacy_raw = surface_value_or(section, [token + "-gradient", "border-gradient"])
+    raw = resolve_value_ref(surface_value(section, token))
+    resolved = border_value(raw, fallback_color, opacity, legacy_raw)
+    widths = surface_widths(section, token, fallback_width)
+    return {
+        "color": resolved["color"],
+        "gradient": resolved["gradient"],
+        "widths": widths,
+    }
+
+
+# ---------------------------------------------------------------- rounding
+
+def hyprland_rounding():
+    # Follow Hyprland's effective rounding, the same value the shell reads.
+    # Without a Hyprland session the corners stay sharp, like Omarchy's default.
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return 0
+    try:
+        raw = subprocess.check_output(
+            ["hyprctl", "-j", "getoption", "decoration:rounding"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=0.75,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    try:
+        data = json.loads(raw)
+        value = data.get("int")
+        if value is None:
+            m = re.search(r"-?\d+(?:\.\d+)?", str(data.get("css") or ""))
+            value = float(m.group(0)) if m else 0
+        value = float(value)
+    except (ValueError, TypeError):
+        return 0
+    if not math.isfinite(value) or value < 0:
+        return 0
+    return int(js_round(value))
+
+
+def hyprland_gaps_out():
+    # Style.qml reads general:gaps_out and keeps half of it as the panel gap.
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return 5
+    try:
+        raw = subprocess.check_output(
+            ["hyprctl", "-j", "getoption", "general:gaps_out"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=0.75,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 5
+    try:
+        data = json.loads(raw)
+        parts = re.findall(r"-?\d+(?:\.\d+)?", str(data.get("css") or ""))
+        value = float(parts[0]) if parts else float(data.get("int"))
+        if not math.isfinite(value) or value < 0:
+            return 5
+        return max(0, js_round(value / 2))
+    except (ValueError, TypeError):
+        return 5
+
+
+radius = hyprland_rounding()
+radius_small = min(4, radius)
+gaps_out = hyprland_gaps_out()
+
+# ---------------------------------------------------------------- typography + spacing
+
+font_base = 12
+font_overrides = {}
+bar_overrides = {}
+spacing_overrides = {}
+spacing_scale = 1.0
+spacing_scale_with_font = True
+bar_scale_with_font = True
+
+for full_key, raw in shell.items():
+    if "." not in full_key:
+        continue
+    section, key = full_key.split(".", 1)
+    if section == "font":
+        try:
+            ival = int(float(str(raw).strip()))
+        except (TypeError, ValueError):
+            continue
+        if key == "base-size":
+            font_base = ival
+        else:
+            font_overrides[key] = ival
+    elif section == "bar":
+        if key == "scale-with-font":
+            bar_scale_with_font = bool_token(raw, bar_scale_with_font)
+        elif key in (
+            "size-horizontal", "size-vertical", "notch-height", "icon-slot",
+            "icon-canvas", "icon-font", "icon-size", "status-slot",
+        ):
+            try:
+                bar_overrides[key] = int(float(str(raw).strip()))
+            except (TypeError, ValueError):
+                pass
+    elif section == "spacing":
+        if key == "scale-with-font":
+            spacing_scale_with_font = bool_token(raw, spacing_scale_with_font)
+        else:
+            try:
+                fval = float(str(raw).strip())
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(fval):
+                if key == "scale":
+                    spacing_scale = fval
+                else:
+                    spacing_overrides[key] = fval
+
+if font_base < 1:
+    font_base = 1
+if spacing_scale < 0:
+    spacing_scale = 1.0
+
+font_scale = max(1.0 / 12.0, font_base / 12.0)
+effective_spacing_scale = spacing_scale * (font_scale if spacing_scale_with_font else 1.0)
+
+
+def font_px(mult):
+    return max(1, js_round(font_base * mult))
+
+
+def font_token(key, fallback):
+    value = font_overrides.get(key)
+    if value is not None and math.isfinite(value) and value > 0:
+        return int(js_round(value))
+    return fallback
+
+
+fonts = {
+    "caption": font_token("caption", font_px(0.833)),
+    "body-small": font_token("body-small", font_px(0.917)),
+    "body": font_token("body", font_px(1.0)),
+    "subtitle": font_token("subtitle", font_px(1.083)),
+    "title": font_token("title", font_px(1.167)),
+    "heading": font_token("heading", font_px(1.333)),
+    "display": font_token("display", font_px(2.0)),
+    "display-large": font_token("display-large", font_px(2.333)),
+    "icon-small": font_token("icon-small", font_token("body-small", font_px(0.917))),
+    "icon": font_token("icon", font_token("title", font_px(1.167))),
+    "icon-large": font_token("icon-large", font_px(1.5)),
+}
+# Style.qml falls back icon-small to bodySmall and icon to title.
+if "icon-small" not in font_overrides:
+    fonts["icon-small"] = fonts["body-small"]
+if "icon" not in font_overrides:
+    fonts["icon"] = fonts["title"]
+
+
+def space_real(base_px):
+    n = float(base_px)
+    if not math.isfinite(n) or n <= 0:
+        return 0.0
+    return n * effective_spacing_scale
+
+
+def space(base_px):
+    n = space_real(base_px)
+    if n <= 0:
+        return 0
+    return max(1, js_round(n))
+
+
+def spacing_token(key, fallback):
+    value = spacing_overrides.get(key)
+    if value is not None and math.isfinite(value) and value >= 0:
+        return int(js_round(value))
+    return space(fallback)
+
+
+spacing = {
+    "hairline": space(1),
+    "xxs": spacing_token("xxs", 2),
+    "xs": spacing_token("xs", 3),
+    "sm": spacing_token("sm", 4),
+    "md": spacing_token("md", 6),
+    "lg": spacing_token("lg", 8),
+    "xl": spacing_token("xl", 10),
+    "xxl": spacing_token("xxl", 12),
+    "xxxl": spacing_token("xxxl", 14),
+    "huge": spacing_token("huge", 18),
+    "control-gap": spacing_token("control-gap", 8),
+    "control-padding-x": spacing_token("control-padding-x", 10),
+    "control-padding-y": spacing_token("control-padding-y", 6),
+    "input-padding-y": spacing_token("input-padding-y", 7),
+    "control-height": spacing_token("control-height", 28),
+    "popup-row-height": spacing_token("popup-row-height", 28),
+    "dropdown-width": spacing_token("dropdown-width", 240),
+    "searchable-dropdown-width": spacing_token("searchable-dropdown-width", 260),
+    "number-field-width": spacing_token("number-field-width", 120),
+    "searchable-popup-min-height": spacing_token("searchable-popup-min-height", 220),
+    "row-gap": spacing_token("row-gap", 8),
+    "row-padding-x": spacing_token("row-padding-x", 12),
+    "label-gap": spacing_token("label-gap", 4),
+    "panel-gap": spacing_token("panel-gap", 14),
+    "panel-padding": spacing_token("panel-padding", 18),
+    "popup-padding": spacing_token("popup-padding", 14),
+}
+
+
+def bar_token(key, fallback):
+    value = bar_overrides.get(key)
+    base_val = value if value is not None and math.isfinite(value) and value > 0 else fallback
+    if bar_scale_with_font:
+        base_val = base_val * font_scale
+    return max(1, js_round(base_val))
+
+
+bar_height = bar_token("size-horizontal", 26)
+bar_vertical = bar_token("size-vertical", 28)
+
+# ---------------------------------------------------------------- control states
+
+normal_color_token = style_string("normal-color", "foreground")
+hover_color_token = style_string("hover-cursor-color", "foreground")
+selected_color_token = style_string("selected-color", "foreground")
+pressed_color_token = style_string("pressed-color", hover_color_token)
+focus_color_token = style_string("focus-color", hover_color_token)
+selection_color_token = style_string("selection-color", "foreground")
+
+normal_border_width = max(0, js_round(style_num("normal-border-width", 1)))
+hover_border_width = max(0, js_round(style_num("hover-cursor-border-width", normal_border_width)))
+selected_border_width = max(0, js_round(style_num("selected-border-width", 0)))
+focus_border_width = max(0, js_round(style_num("focus-border-width", hover_border_width)))
+
+normal_fill_alpha = style_alpha("normal-fill-alpha", 0.04)
+hover_fill_alpha = style_alpha("hover-cursor-fill-alpha", 0.08)
+selected_fill_alpha = style_alpha("selected-fill-alpha", 0.18)
+pressed_fill_alpha = style_alpha("pressed-fill-alpha", 0.22)
+focus_fill_alpha = style_alpha("focus-fill-alpha", hover_fill_alpha)
+selection_fill_alpha = style_alpha("selection-fill-alpha", 0.35)
+
+normal_border_alpha = style_alpha("normal-border-alpha", 0.4)
+hover_border_alpha = style_alpha("hover-cursor-border-alpha", 0.25)
+selected_border_alpha = style_alpha("selected-border-alpha", 1.0)
+focus_border_alpha = style_alpha("focus-border-alpha", hover_border_alpha)
+
+
+def state_color(token, fallback_color):
+    role = str(token or "").strip().lower()
+    if role in ("foreground", "text", "accent", "urgent", "background", "transparent", "muted", "warning"):
+        return role_color(role)
+    parsed = parse_color(token)
+    if parsed is not None:
+        return parsed
+    if role in ("hover", "hover-cursor", "inherit"):
+        return fallback_color
+    return fallback_color
+
+
+normal_state_color = state_color(normal_color_token, parse_color(PALETTE["foreground"]))
+hover_state_color = state_color(hover_color_token, parse_color(PALETTE["foreground"]))
+selected_state_color = state_color(selected_color_token, parse_color(PALETTE["foreground"]))
+pressed_state_color = state_color(pressed_color_token, hover_state_color)
+if str(focus_color_token or "").strip().lower() in ("hover", "hover-cursor", "inherit"):
+    focus_state_color = hover_state_color
+else:
+    focus_state_color = state_color(focus_color_token, hover_state_color)
+selection_state_color = state_color(selection_color_token, parse_color(PALETTE["foreground"]))
+
+
+def control_state(prefix, color, fill_alpha, border_alpha, fallback_width):
+    legacy_gradient = style_string(prefix + "-border-gradient", "")
+    raw_border = style_string(prefix + "-border", "")
+    resolved = border_value(raw_border, color, border_alpha, legacy_gradient)
+    raw_width = shell.get("controls." + prefix + "-border-width")
+    widths = parse_widths(raw_width, fallback_width)
+    for side in ("top", "right", "bottom", "left"):
+        override = side_override_width(shell.get("controls." + prefix + "-border-width-" + side))
+        if override is not None:
+            widths[side] = override
+    fill_color = set_alpha(color, fill_alpha)
+    return {
+        "color": color,
+        "fill": fill_color,
+        "border": resolved["color"],
+        "gradient": resolved["gradient"],
+        "widths": widths,
+    }
+
+
+control_normal = control_state("normal", normal_state_color, normal_fill_alpha, normal_border_alpha, normal_border_width)
+control_hover = control_state("hover-cursor", hover_state_color, hover_fill_alpha, hover_border_alpha, hover_border_width)
+control_focus = control_state("focus", focus_state_color, focus_fill_alpha, focus_border_alpha, focus_border_width)
+control_selected = control_state("selected", selected_state_color, selected_fill_alpha, selected_border_alpha, selected_border_width)
+control_pressed = {
+    "color": pressed_state_color,
+    "fill": set_alpha(pressed_state_color, pressed_fill_alpha),
+    "border": control_hover["border"],
+    "gradient": control_hover["gradient"],
+    "widths": control_hover["widths"],
+}
+
+# ---------------------------------------------------------------- surfaces
+
+bg_fallback = "background"
+fg_fallback = "foreground"
+
+bar_surface = {
+    "bg": composed("bar.background", "bar.background-alpha", bg_fallback, 1.0),
+    "text": flat_color(shell.get("bar.text", ""), fg_fallback),
+    "active": flat_color(shell.get("bar.active", ""), "urgent"),
+}
+
+popups_bg = composed("popups.background", "popups.background-alpha", bg_fallback, 1.0)
+popups_spec = surface_spec("popups", "border", parse_color(PALETTE["accent"]), max(1, space(2)))
+
+tooltip_bg = composed("tooltip.background", "tooltip.background-alpha", bg_fallback, 1.0)
+tooltip_spec = surface_spec("tooltip", "border", parse_color(PALETTE["foreground"]), normal_border_width)
+
+
+def menu_like(section):
+    bg = composed(f"{section}.background", f"{section}.background-alpha", bg_fallback, 1.0)
+    text = flat_color(shell.get(f"{section}.text", ""), fg_fallback)
+    border = surface_spec(section, "border", parse_color(PALETTE["foreground"]), max(1, space(2)))
+    scrim = composed(f"{section}.scrim", f"{section}.scrim-alpha", bg_fallback, 0.5)
+    selected_bg = composed(
+        f"{section}.selected-background", f"{section}.selected-background-alpha", fg_fallback, 0.08
+    )
+    selected_text = flat_color(shell.get(f"{section}.selected-text", ""), "accent")
+    selected_border = surface_spec(
+        section, "selected-border",
+        set_alpha(parse_color(PALETTE["foreground"]), pick_alpha(f"{section}.selected-border-alpha", 0.0)),
+        0,
+    )
+    return {
+        "bg": bg,
+        "text": text,
+        "border": border,
+        "scrim": scrim,
+        "selected_bg": selected_bg,
+        "selected_bg_flat": composite(selected_bg, bg),
+        "selected_text": selected_text,
+        "selected_border": selected_border,
+    }
+
+
+menu_surface = menu_like("menu")
+launcher_surface = menu_like("launcher")
+
+# ---------------------------------------------------------------- token map
+
+accent_color = parse_color(PALETTE["accent"])
+background_color = parse_color(PALETTE["background"])
+foreground_color = parse_color(PALETTE["foreground"])
+
+tokens = dict(colors)
+tokens.update({
+    "om_radius": px(radius),
+    "om_radius_small": px(radius_small),
+    "om_gaps_out": px(gaps_out),
+    "om_font_caption": px(fonts["caption"]),
+    "om_font_body_small": px(fonts["body-small"]),
+    "om_font_body": px(fonts["body"]),
+    "om_font_subtitle": px(fonts["subtitle"]),
+    "om_font_title": px(fonts["title"]),
+    "om_font_heading": px(fonts["heading"]),
+    "om_font_display": px(fonts["display"]),
+    "om_font_display_large": px(fonts["display-large"]),
+    "om_font_icon_small": px(fonts["icon-small"]),
+    "om_font_icon": px(fonts["icon"]),
+    "om_font_icon_large": px(fonts["icon-large"]),
+    "om_space_hairline": px(spacing["hairline"]),
+    "om_space_xxs": px(spacing["xxs"]),
+    "om_space_xs": px(spacing["xs"]),
+    "om_space_sm": px(spacing["sm"]),
+    "om_space_md": px(spacing["md"]),
+    "om_space_lg": px(spacing["lg"]),
+    "om_space_xl": px(spacing["xl"]),
+    "om_space_xxl": px(spacing["xxl"]),
+    "om_space_xxxl": px(spacing["xxxl"]),
+    "om_space_huge": px(spacing["huge"]),
+    "om_control_gap": px(spacing["control-gap"]),
+    "om_control_padding_x": px(spacing["control-padding-x"]),
+    "om_control_padding_y": px(spacing["control-padding-y"]),
+    "om_input_padding_y": px(spacing["input-padding-y"]),
+    "om_control_height": px(spacing["control-height"]),
+    "om_popup_row_height": px(spacing["popup-row-height"]),
+    "om_dropdown_width": px(spacing["dropdown-width"]),
+    "om_searchable_dropdown_width": px(spacing["searchable-dropdown-width"]),
+    "om_number_field_width": px(spacing["number-field-width"]),
+    "om_searchable_popup_min_height": px(spacing["searchable-popup-min-height"]),
+    "om_row_gap": px(spacing["row-gap"]),
+    "om_row_padding_x": px(spacing["row-padding-x"]),
+    "om_label_gap": px(spacing["label-gap"]),
+    "om_panel_gap": px(spacing["panel-gap"]),
+    "om_panel_padding": px(spacing["panel-padding"]),
+    "om_popup_padding": px(spacing["popup-padding"]),
+    "om_bar_height": px(bar_height),
+    "om_bar_vertical": px(bar_vertical),
+    "om_control_normal_color": css_color(control_normal["color"]),
+    "om_control_normal_bg": css_color(control_normal["fill"]),
+    "om_control_normal_border": css_color(control_normal["border"]),
+    "om_control_normal_border_paint": gradient_css(control_normal["gradient"], control_normal["border"]),
+    "om_control_normal_border_width": width_shorthand(control_normal["widths"]),
+    "om_control_hover_color": css_color(control_hover["color"]),
+    "om_control_hover_bg": css_color(control_hover["fill"]),
+    "om_control_hover_border": css_color(control_hover["border"]),
+    "om_control_hover_border_paint": gradient_css(control_hover["gradient"], control_hover["border"]),
+    "om_control_hover_border_width": width_shorthand(control_hover["widths"]),
+    "om_control_focus_color": css_color(control_focus["color"]),
+    "om_control_focus_bg": css_color(control_focus["fill"]),
+    "om_control_focus_border": css_color(control_focus["border"]),
+    "om_control_focus_border_paint": gradient_css(control_focus["gradient"], control_focus["border"]),
+    "om_control_focus_border_width": width_shorthand(control_focus["widths"]),
+    "om_control_selected_color": css_color(control_selected["color"]),
+    "om_control_selected_bg": css_color(control_selected["fill"]),
+    "om_control_selected_border": css_color(control_selected["border"]),
+    "om_control_selected_border_paint": gradient_css(control_selected["gradient"], control_selected["border"]),
+    "om_control_selected_border_width": width_shorthand(control_selected["widths"]),
+    "om_control_pressed_color": css_color(control_pressed["color"]),
+    "om_control_pressed_bg": css_color(control_pressed["fill"]),
+    "om_selection_bg": css_color(set_alpha(selection_state_color, selection_fill_alpha)),
+    "om_fg_dim": css_color(set_alpha(foreground_color, 0.78)),
+    "om_fg_soft": css_color(set_alpha(foreground_color, 0.62)),
+    "om_fg_faint": css_color(set_alpha(foreground_color, 0.35)),
+    "om_line_soft": css_color(set_alpha(foreground_color, 0.12)),
+    "om_accent_soft": css_color(set_alpha(accent_color, 0.30)),
+    "om_accent_shaded_dark": css_color(mix(accent_color, background_color, 0.52)),
+    "om_accent_shaded": css_color(mix(accent_color, background_color, 0.72)),
+    "om_accent_mid_tone": css_color(mix(accent_color, background_color, 0.84)),
+    "om_accent_secondary": css_color(mix(accent_color, background_color, 0.35)),
+    "om_bar_bg": css_color(bar_surface["bg"]),
+    "om_bar_text": css_color(bar_surface["text"]),
+    "om_bar_active": css_color(bar_surface["active"]),
+    "om_popups_bg": css_color(popups_bg),
+    "om_popups_text": css_color(flat_color(shell.get("popups.text", ""), fg_fallback)),
+    "om_popups_border": css_color(popups_spec["color"]),
+    "om_popups_border_paint": gradient_css(popups_spec["gradient"], popups_spec["color"]),
+    "om_popups_border_width": width_shorthand(popups_spec["widths"]),
+    "om_tooltip_bg": css_color(tooltip_bg),
+    "om_tooltip_text": css_color(flat_color(shell.get("tooltip.text", ""), fg_fallback)),
+    "om_tooltip_border": css_color(tooltip_spec["color"]),
+    "om_tooltip_border_paint": gradient_css(tooltip_spec["gradient"], tooltip_spec["color"]),
+    "om_tooltip_border_width": width_shorthand(tooltip_spec["widths"]),
+})
+
+
+def add_surface_tokens(prefix, surface, has_border_kind=True):
+    tokens[prefix + "_bg"] = css_color(surface["bg"])
+    tokens[prefix + "_text"] = css_color(surface["text"])
+    if has_border_kind:
+        tokens[prefix + "_border"] = css_color(surface["border"]["color"])
+        tokens[prefix + "_border_paint"] = gradient_css(surface["border"]["gradient"], surface["border"]["color"])
+        tokens[prefix + "_border_width"] = width_shorthand(surface["border"]["widths"])
+        tokens[prefix + "_scrim"] = css_color(surface["scrim"])
+        tokens[prefix + "_selected_bg"] = css_color(surface["selected_bg"])
+        tokens[prefix + "_selected_bg_flat"] = css_color(surface["selected_bg_flat"])
+        tokens[prefix + "_selected_text"] = css_color(surface["selected_text"])
+        tokens[prefix + "_selected_border"] = css_color(surface["selected_border"]["color"])
+        tokens[prefix + "_selected_border_paint"] = gradient_css(
+            surface["selected_border"]["gradient"], surface["selected_border"]["color"]
+        )
+        tokens[prefix + "_selected_border_width"] = width_shorthand(surface["selected_border"]["widths"])
+
+
+add_surface_tokens("om_menu", menu_surface)
+add_surface_tokens("om_launcher", launcher_surface)
+
+
+# ---------------------------------------------------------------- render
 
 def render(name):
     tpl_path, out_path = paths(name)
@@ -44,9 +962,9 @@ def render(name):
 
     def token(match):
         key = match.group(1).strip()
-        if key not in colors:
+        if key not in tokens:
             raise SystemExit(f"zen-omarchy-theme: unknown token {key!r}")
-        return colors[key]
+        return tokens[key]
 
     rendered = re.sub(r"\{\{\s*([^{}]+?)\s*\}\}", token, tpl)
     try:
@@ -69,5 +987,22 @@ def render(name):
             pass
         raise
 
-for name in names:
-    render(name)
+
+ensure_only = "--ensure" in sys.argv[1:]
+if ensure_only and all(up_to_date(paths(n)[1], paths(n)[0]) for n in names):
+    sys.exit(0)
+
+os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+try:
+    fcntl.flock(lock_fd, fcntl.LOCK_EX)
+    if ensure_only and all(up_to_date(paths(n)[1], paths(n)[0]) for n in names):
+        sys.exit(0)
+    for name in names:
+        render(name)
+finally:
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    os.close(lock_fd)

@@ -80,8 +80,11 @@ install -Dm755 "$REPO/bin/zen-omarchy" "$HOME/.local/bin/zen-omarchy"
 install -Dm755 "$REPO/bin/zen-omarchy-theme" "$HOME/.local/bin/zen-omarchy-theme"
 install -Dm644 "$REPO/share/zen-userchrome.css.tpl" "$HOME/.config/omarchy/themed/zen-userchrome.css.tpl"
 install -Dm644 "$REPO/share/zen-usercontent.css.tpl" "$HOME/.config/omarchy/themed/zen-usercontent.css.tpl"
-# Live theme updates are built into browser.xhtml; remove the old Marionette hook.
+# Live theme updates are built into browser.xhtml; the theme-set hook only
+# finalizes the shell/Hyprland tokens after omarchy swaps the staged theme.
 rm -f "$HOME/.config/omarchy/hooks/theme-set.d/zen-reload"
+install -Dm755 "$REPO/share/theme-set.d/zen-omarchy-theme" \
+  "$HOME/.config/omarchy/hooks/theme-set.d/zen-omarchy-theme"
 
 say "Installing native Hyprland integration (window opacity follows the active theme)"
 install -Dm644 "$REPO/share/zen-omarchy.lua" "$HOME/.config/hypr/zen-omarchy.lua"
@@ -141,6 +144,10 @@ for profile in "$HOME"/.config/zen/*/; do
     fi
     ln -sfn "$target" "$css"
   done
+  # The watcher and dialogs live in browser/omni.ja. Firefox caches packaged
+  # chrome scripts in startupCache and can reuse an older copy after the runtime
+  # is rebuilt, so clear it here; Firefox rebuilds it on the next launch.
+  rm -rf "${profile}startupCache"
   echo "  ${profile%/}"
 done
 
@@ -153,8 +160,9 @@ Zen Omarchy installed.
   runtime   $FORK
   launcher  $HOME/.local/bin/zen-omarchy
   theme     $HOME/.config/omarchy/themed/zen-userchrome.css.tpl
+  hook      $HOME/.config/omarchy/hooks/theme-set.d/zen-omarchy-theme
   hyprland  $HOME/.config/hypr/zen-omarchy.lua
-  watcher   built into the fork runtime (live themes, no WebDriver)
+  watcher   built into the fork runtime (live themes, text size, Hyprland tokens)
 
 Keyboard: Ctrl+L command palette · Ctrl+T new tab · Ctrl+W close tab
 Restart Zen once to switch from the old binary to this fork runtime.

@@ -2,20 +2,42 @@
 # Zen Omarchy · launch the Omarchy fork.
 set -euo pipefail
 
-# Keep chrome/userChrome.css current with the active Omarchy palette.
-# A warm path only needs mtime checks; starting Python here costs ~35ms
-# before the browser can exec. Render only when a sheet is missing or older
-# than its template or the active palette.
+# Keep chrome/userChrome.css current with the active Omarchy palette, shell
+# tokens and Hyprland rounding. A warm path only needs mtime checks; starting
+# Python here costs ~35ms before the browser can exec. Render only when a sheet
+# is missing or older than its template, the palette or an existing shell.toml.
 state="$HOME/.local/state/omarchy/current/theme"
 themed="$HOME/.config/omarchy/themed"
-colors="$state/colors.toml"
-for name in zen-userchrome zen-usercontent; do
-  out="$state/$name.css"
-  tpl="$themed/$name.css.tpl"
-  if [[ ! -f $out || ! -f $tpl || ! -f $colors || $out -ot $tpl || $out -ot $colors ]]; then
-    "$HOME/.local/bin/zen-omarchy-theme" >/dev/null 2>&1 || true
-    break
-  fi
+inputs=(
+  "$state/colors.toml"
+  "$state/shell.toml"
+  "$HOME/.config/omarchy/shell.toml"
+  "$themed/zen-userchrome.css.tpl"
+  "$themed/zen-usercontent.css.tpl"
+)
+render_needed=0
+for f in "$state/colors.toml" "$themed/zen-userchrome.css.tpl" "$themed/zen-usercontent.css.tpl"; do
+  [[ -f $f ]] || { render_needed=1; break; }
 done
+if (( ! render_needed )); then
+  for name in zen-userchrome zen-usercontent; do
+    out="$state/$name.css"
+    tpl="$themed/$name.css.tpl"
+    if [[ ! -f $out || ! -f $tpl ]]; then
+      render_needed=1
+      break
+    fi
+    for f in "${inputs[@]}"; do
+      [[ -f $f ]] || continue
+      if [[ $out -ot $f ]]; then
+        render_needed=1
+        break 2
+      fi
+    done
+  done
+fi
+if (( render_needed )); then
+  "$HOME/.local/bin/zen-omarchy-theme" >/dev/null 2>&1 || true
+fi
 
 exec "$HOME/.local/opt/zen-omarchy/zen-bin" "$@"
