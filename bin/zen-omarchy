@@ -2,28 +2,56 @@
 # Zen Omarchy · launch the Omarchy fork.
 set -euo pipefail
 
-# Keep chrome/userChrome.css current with the active Omarchy palette, shell
-# tokens and Hyprland rounding. A warm path only needs mtime checks; starting
-# Python here costs ~35ms before the browser can exec. Render only when a sheet
-# is missing or older than its template, the palette or an existing shell.toml.
+# Keep the rendered CSS current with the active Omarchy palette, shell tokens
+# and Hyprland rounding. A warm path only needs mtime checks; starting Python
+# here costs ~35ms before the browser can exec.
 state="$HOME/.local/state/omarchy/current/theme"
 themed="$HOME/.config/omarchy/themed"
+data_dir="${ZEN_OMARCHY_DATA_DIR:-/usr/share/zen-omarchy}"
+omarchy_themed="${OMARCHY_PATH:-/usr/share/omarchy}/default/themed"
+
+renderer=""
+if [[ -x /usr/bin/zen-omarchy-theme ]]; then
+  renderer=/usr/bin/zen-omarchy-theme
+elif [[ -x "$HOME/.local/bin/zen-omarchy-theme" ]]; then
+  renderer="$HOME/.local/bin/zen-omarchy-theme"
+else
+  renderer=$(command -v zen-omarchy-theme 2>/dev/null || true)
+fi
+
+template_for() {
+  local name=$1 directory
+  for directory in "$themed" "$data_dir" "$omarchy_themed"; do
+    if [[ -f "$directory/$name" ]]; then
+      printf '%s\n' "$directory/$name"
+      return 0
+    fi
+  done
+  return 1
+}
+
+chrome_tpl=$(template_for zen-userchrome.css.tpl || true)
+content_tpl=$(template_for zen-usercontent.css.tpl || true)
+
+render_needed=0
+if [[ -z $chrome_tpl || -z $content_tpl || ! -f "$state/colors.toml" ]]; then
+  render_needed=1
+fi
 inputs=(
   "$state/colors.toml"
   "$state/shell.toml"
   "$HOME/.config/omarchy/shell.toml"
   "$themed/zen-userchrome.css.tpl"
   "$themed/zen-usercontent.css.tpl"
+  "$data_dir/zen-userchrome.css.tpl"
+  "$data_dir/zen-usercontent.css.tpl"
+  "$omarchy_themed/zen-userchrome.css.tpl"
+  "$omarchy_themed/zen-usercontent.css.tpl"
 )
-render_needed=0
-for f in "$state/colors.toml" "$themed/zen-userchrome.css.tpl" "$themed/zen-usercontent.css.tpl"; do
-  [[ -f $f ]] || { render_needed=1; break; }
-done
 if (( ! render_needed )); then
   for name in zen-userchrome zen-usercontent; do
     out="$state/$name.css"
-    tpl="$themed/$name.css.tpl"
-    if [[ ! -f $out || ! -f $tpl ]]; then
+    if [[ ! -f $out ]]; then
       render_needed=1
       break
     fi
@@ -36,8 +64,46 @@ if (( ! render_needed )); then
     done
   done
 fi
-if (( render_needed )); then
-  "$HOME/.local/bin/zen-omarchy-theme" >/dev/null 2>&1 || true
+if (( render_needed )) && [[ -n $renderer ]]; then
+  "$renderer" >/dev/null 2>&1 || true
 fi
 
-exec "$HOME/.local/opt/zen-omarchy/zen-bin" "$@"
+runtime_bin="${ZEN_OMARCHY_RUNTIME_BIN:-}"
+if [[ -z $runtime_bin ]]; then
+  if [[ -x /opt/zen-omarchy/zen-bin ]]; then
+    runtime_bin=/opt/zen-omarchy/zen-bin
+  elif [[ -x "$HOME/.local/opt/zen-omarchy/zen-bin" ]]; then
+    runtime_bin="$HOME/.local/opt/zen-omarchy/zen-bin"
+  else
+    echo "zen-omarchy: cannot find the Zen Omarchy runtime (expected /opt/zen-omarchy or ~/.local/opt/zen-omarchy)" >&2
+    exit 1
+  fi
+fi
+
+# Firefox caches packaged chrome scripts in each profile's startupCache and can
+# keep running old code after a package update that leaves the Zen version
+# unchanged. Clear that cache once per runtime build, when no old process is
+# still alive to use it.
+if [[ -z ${ZEN_OMARCHY_RUNTIME_BIN:-} ]]; then
+  runtime_dir=$(dirname -- "$runtime_bin")
+  omni="$runtime_dir/browser/omni.ja"
+  if [[ -f $omni ]]; then
+    build_marker=$(stat -c '%Y:%s' -- "$omni" 2>/dev/null || true)
+    marker_file="${XDG_STATE_HOME:-$HOME/.local/state}/zen-omarchy/runtime-build"
+    old_marker=""
+    [[ -f $marker_file ]] && old_marker=$(<"$marker_file")
+    if [[ -n $build_marker && $old_marker != "$build_marker" ]]; then
+      if ! pgrep -u "$USER" -f -- "$runtime_dir/zen-bin" >/dev/null 2>&1; then
+        shopt -s nullglob
+        for cache in "$HOME"/.config/zen/*/startupCache; do
+          [[ -d $cache ]] && rm -rf -- "$cache"
+        done
+        mkdir -p -- "$(dirname -- "$marker_file")"
+        printf '%s\n' "$build_marker" > "$marker_file"
+      fi
+    fi
+  fi
+fi
+
+export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
+exec "$runtime_bin" "$@"

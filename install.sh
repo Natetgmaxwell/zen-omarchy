@@ -130,25 +130,10 @@ install -Dm644 "$tmp/zen.desktop" "$HOME/.local/share/applications/zen.desktop"
 command -v update-desktop-database >/dev/null && \
   update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 
-say "Linking profile userChrome.css / userContent.css to the Omarchy theme output"
-state_dir="$HOME/.local/state/omarchy/current/theme"
+say "Clearing profile startup caches (profiles and tabs are not changed)"
 shopt -s nullglob
-for profile in "$HOME"/.config/zen/*/; do
-  [[ -f "${profile}prefs.js" || -f "${profile}user.js" ]] || continue
-  mkdir -p "${profile}chrome"
-  for pair in "userChrome.css:zen-userchrome.css" "userContent.css:zen-usercontent.css"; do
-    css="${profile}chrome/${pair%%:*}"
-    target="$state_dir/${pair##*:}"
-    if [[ -f "$css" && ! -L "$css" ]]; then
-      mv "$css" "${css}.pre-omarchy"
-    fi
-    ln -sfn "$target" "$css"
-  done
-  # The watcher and dialogs live in browser/omni.ja. Firefox caches packaged
-  # chrome scripts in startupCache and can reuse an older copy after the runtime
-  # is rebuilt, so clear it here; Firefox rebuilds it on the next launch.
-  rm -rf "${profile}startupCache"
-  echo "  ${profile%/}"
+for cache in "$HOME"/.config/zen/*/startupCache; do
+  rm -rf "$cache"
 done
 
 say "Rendering active Omarchy theme"

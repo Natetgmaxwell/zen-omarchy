@@ -10,6 +10,11 @@
   );
   const AGENT = Ci.nsIStyleSheetService.AGENT_SHEET;
   const home = Services.dirsvc.get("Home", Ci.nsIFile).path;
+  const env = Cc["@mozilla.org/process/environment;1"].getService(
+    Ci.nsIEnvironment
+  );
+  const dataDir = env.get("ZEN_OMARCHY_DATA_DIR") || "/usr/share/zen-omarchy";
+  const omarchyPath = env.get("OMARCHY_PATH") || "/usr/share/omarchy";
   const themeDir = `${home}/.local/state/omarchy/current/theme`;
   const paths = {
     chrome: `${themeDir}/zen-userchrome.css`,
@@ -19,8 +24,12 @@
     colors: `${themeDir}/colors.toml`,
     themeShell: `${themeDir}/shell.toml`,
     userShell: `${home}/.config/omarchy/shell.toml`,
-    chromeTpl: `${home}/.config/omarchy/themed/zen-userchrome.css.tpl`,
-    contentTpl: `${home}/.config/omarchy/themed/zen-usercontent.css.tpl`,
+    userChromeTpl: `${home}/.config/omarchy/themed/zen-userchrome.css.tpl`,
+    userContentTpl: `${home}/.config/omarchy/themed/zen-usercontent.css.tpl`,
+    dataChromeTpl: `${dataDir}/zen-userchrome.css.tpl`,
+    dataContentTpl: `${dataDir}/zen-usercontent.css.tpl`,
+    omarchyChromeTpl: `${omarchyPath}/default/themed/zen-userchrome.css.tpl`,
+    omarchyContentTpl: `${omarchyPath}/default/themed/zen-usercontent.css.tpl`,
   };
 
   function localFile(path) {
@@ -34,7 +43,21 @@
     content: localFile(paths.content),
   };
   const inputFiles = Object.values(inputPaths).map(localFile);
-  const renderer = localFile(`${home}/.local/bin/zen-omarchy-theme`);
+  const rendererCandidates = [
+    localFile("/usr/bin/zen-omarchy-theme"),
+    localFile(`${home}/.local/bin/zen-omarchy-theme`),
+  ];
+
+  function findRenderer() {
+    for (const file of rendererCandidates) {
+      try {
+        if (file.exists()) {
+          return file;
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
 
   // A theme render replaces both CSS files. Reading and decoding ~70KB every
   // 750ms is wasted work when the files have not changed; a synchronous stat
@@ -139,7 +162,8 @@
     }
     renderInFlight = true;
     try {
-      if (!renderer.exists()) {
+      const renderer = findRenderer();
+      if (!renderer) {
         renderInFlight = false;
         return;
       }
@@ -290,21 +314,32 @@
     schedule();
   }
 
-  refresh();
-  if (!document.hidden) {
-    startPolling();
+  function start() {
+    refresh();
+    if (!document.hidden) {
+      startPolling();
+    }
+    window.addEventListener("focus", schedule);
+    document.addEventListener("visibilitychange", syncVisibility);
+    window.addEventListener(
+      "unload",
+      () => {
+        stopPolling();
+        if (scheduleTimer !== null) {
+          window.clearTimeout(scheduleTimer);
+          scheduleTimer = null;
+        }
+      },
+      { once: true }
+    );
   }
-  window.addEventListener("focus", schedule);
-  document.addEventListener("visibilitychange", syncVisibility);
-  window.addEventListener(
-    "unload",
-    () => {
-      stopPolling();
-      if (scheduleTimer !== null) {
-        window.clearTimeout(scheduleTimer);
-        scheduleTimer = null;
-      }
-    },
-    { once: true }
-  );
+
+  // Registering an agent sheet while browser.xhtml is still parsing does not
+  // repaint the current document. Start after the window load event so the
+  // first sheet applies to the window that is already on screen.
+  if (document.readyState === "complete") {
+    start();
+  } else {
+    window.addEventListener("load", start, { once: true });
+  }
 })();

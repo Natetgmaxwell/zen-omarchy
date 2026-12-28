@@ -1,8 +1,8 @@
 /* ==========================================================================
    Omarchy · Zen Browser chrome — "Rail"
-   Rendered by `omarchy theme set` from
-   ~/.config/omarchy/themed/zen-userchrome.css.tpl
-   The rendered copy is symlinked into the Zen profile as chrome/userChrome.css.
+   Rendered from zen-userchrome.css.tpl by zen-omarchy-theme.
+   The in-browser watcher loads the rendered CSS as an agent stylesheet.
+   Older installs may also symlink it into a profile as chrome/userChrome.css.
    ========================================================================== */
 /* 1. Omarchy palette and live shell tokens — monospace UI, controls, spacing */
 :root {

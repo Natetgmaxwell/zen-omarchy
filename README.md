@@ -21,6 +21,7 @@ Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's 
 - **Pure-page web apps.** Firefox Taskbar Tabs (Web Apps) are enabled by default. Their windows hide the sidebar, toolbar, gutter, and frame, so an installed web app is just its page in its own window.
 - **Native Omarchy window treatment.** On Hyprland, Zen Omarchy marks its main windows and web-app windows as Omarchy transparent windows. They get the same blur and focus opacity as the terminal. The opacity follows the active theme's terminal alpha when the theme sets one. Omarchy's **Opaque Windows** and **Glassy Windows** modes still override it.
 - **No page changes.** Zen Omarchy styles the browser only. Web pages keep their own colors, fonts, and layout.
+- **No profile setup.** The fork loads its controls and new tab styles as agent sheets inside the browser. It does not edit `userChrome.css`, `userContent.css`, or profile settings.
 
 | New tab page | Library rail |
 | --- | --- |
@@ -35,6 +36,36 @@ Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's 
 You do not need root access. The installer copies Zen to `~/.local/opt/zen-omarchy`. It does not change `/opt/zen-browser-bin`.
 
 ## Install
+
+### Omarchy package path
+
+This is the path for a Zen Omarchy release that ships with Omarchy. It removes the manual install and update commands.
+
+`packaging/stage.sh` creates a self-contained package directory for `zen-omarchy-bin`. The package builds the fork from the upstream Zen release at build time. It installs the patched runtime in `/opt/zen-omarchy`, the launcher in `/usr/bin`, the theme resources in `/usr/share/zen-omarchy`, and the desktop entry as `zen.desktop`.
+
+When the package is in the Omarchy repository, users install it, choose it, and update it with normal Omarchy commands:
+
+```bash
+omarchy install browser zen
+omarchy default browser zen
+omarchy update
+```
+
+The package does not write to `~/.config/zen`, `~/.local/bin`, or `~/.config/omarchy`. The browser loads its own styles and theme tokens. Updates come from `pacman` and apply on the next Zen Omarchy launch.
+
+To build the package locally for testing:
+
+```bash
+packaging/stage.sh /tmp/zen-omarchy-bin
+cd /tmp/zen-omarchy-bin
+makepkg -s
+```
+
+`docs/omarchy-integration.md` lists the remaining changes to land in the Omarchy and `omarchy-pkgs` repositories.
+
+### Developer install
+
+For work on this repository before the package is available, run:
 
 ```bash
 git clone https://github.com/Natetgmaxwell/zen-omarchy.git
@@ -70,9 +101,15 @@ Zen Omarchy does not have its own colors. It reads the active Omarchy theme and 
 - `share/zen-userchrome.css.tpl` styles the browser controls.
 - `share/zen-usercontent.css.tpl` styles the new tab page.
 - `bin/zen-omarchy-theme` renders both templates from the active Omarchy theme, the merged `shell.toml`, and live Hyprland options.
-- `share/theme-set.d/zen-omarchy-theme` is an Omarchy `theme-set` hook. It finalizes the browser CSS after `omarchy theme set` swaps in the new theme.
+- `share/theme-set.d/zen-omarchy-theme` is an Omarchy `theme-set` hook for developer installs. It finalizes the browser CSS after `omarchy theme set` swaps in the new theme.
 - `share/omarchy-theme.js` is built into the fork runtime. It watches theme inputs and rendered CSS, runs the renderer when inputs change, and updates open Zen windows.
 - `share/zen-omarchy.lua` tags Zen Omarchy windows for Hyprland. It also renders the theme again when Hyprland starts or reloads its configuration. `install.sh` copies it to `~/.config/hypr/zen-omarchy.lua` and loads it before Omarchy's toggles.
+
+The renderer looks for its templates in this order:
+
+1. `~/.config/omarchy/themed/` (user override)
+2. `/usr/share/zen-omarchy/` (package)
+3. `/usr/share/omarchy/default/themed/` (if Omarchy ships them)
 
 Run `omarchy theme set` as usual. The browser controls and new tab page change at once. Each visible window uses the new theme without a restart. Hidden windows sync when you show them.
 
@@ -122,11 +159,18 @@ To change the style, edit the templates. Then run `./install.sh` again.
 | `share/brand.ftl` | Fork name and branding |
 | `share/zen.desktop.in` | Desktop entry template |
 | `share/zen-omarchy.svg` | App icon |
-| `docs/` | Screenshots |
+| `packaging/` | `omarchy-pkgs` package recipe, staging script, and build-time runtime patch |
+| `docs/` | Screenshots and integration notes |
 
 ## Remove
 
-Run these commands to remove Zen Omarchy. Your Zen profile and tabs stay.
+For a package install, remove the package:
+
+```bash
+omarchy remove browser zen
+```
+
+For a developer install, run these commands. Your Zen profile and tabs stay.
 
 ```bash
 rm -rf ~/.local/opt/zen-omarchy
@@ -136,6 +180,8 @@ rm -f ~/.config/omarchy/themed/zen-usercontent.css.tpl
 rm -f ~/.config/omarchy/hooks/theme-set.d/zen-omarchy-theme
 rm -f ~/.local/share/applications/zen.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/zen-omarchy.svg
+rm -f ~/.local/state/omarchy/current/theme/zen-userchrome.css
+rm -f ~/.local/state/omarchy/current/theme/zen-usercontent.css
 ```
 
 Also remove the Hyprland module and its loader line. Then reload Hyprland:

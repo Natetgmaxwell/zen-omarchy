@@ -18,10 +18,12 @@ local function render_theme()
     local local_bin = home .. "/.local/bin/zen-omarchy-theme"
     local quoted = "'" .. local_bin:gsub("'", "'\\''") .. "'"
     hl.exec_cmd(
-      "if command -v zen-omarchy-theme >/dev/null 2>&1; then"
-        .. " zen-omarchy-theme >/dev/null 2>&1"
+      "if [ -x /usr/bin/zen-omarchy-theme ]; then"
+        .. " /usr/bin/zen-omarchy-theme >/dev/null 2>&1"
         .. "; elif [ -x " .. quoted .. " ]; then"
         .. " " .. quoted .. " >/dev/null 2>&1"
+        .. "; elif command -v zen-omarchy-theme >/dev/null 2>&1; then"
+        .. " zen-omarchy-theme >/dev/null 2>&1"
         .. "; fi"
     )
   end

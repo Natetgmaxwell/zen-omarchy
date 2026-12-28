@@ -1,0 +1,86 @@
+# Maintainer: Zen Omarchy contributors
+pkgname=zen-omarchy-bin
+_zenver=1.28b
+pkgver=$_zenver
+pkgrel=1
+pkgdesc="Keyboard-first Omarchy fork of Zen Browser with live desktop theming"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Natetgmaxwell/zen-omarchy"
+license=('MPL-2.0')
+depends=('gtk3' 'libxt' 'mime-types' 'dbus-glib' 'nss' 'ttf-font' 'systemd' 'ffmpeg' 'python' 'omarchy')
+optdepends=(
+  'networkmanager: Location detection via available WiFi networks'
+  'libnotify: Notification integration'
+  'pulse-native-provider: Audio support'
+  'speech-dispatcher: Text-to-Speech'
+  'hunspell-en_US: Spell checking, American English'
+  'hyprland: Live corner radius and gap tokens'
+)
+options=(!strip !debug)
+provides=("zen-browser=$pkgver")
+conflicts=('zen-browser' 'zen-browser-bin')
+
+source=(
+  'zen-omarchy'
+  'zen-omarchy-theme'
+  'zen-omarchy.lua'
+  'zen-userchrome.css.tpl'
+  'zen-usercontent.css.tpl'
+  'omarchy-theme.js'
+  'firefox-omarchy-prefs.js'
+  'brand.ftl'
+  'zen.desktop.in'
+  'zen-omarchy.svg'
+  'policies.json'
+  'patch-runtime.sh'
+)
+source_x86_64=("zen-browser-$_zenver-x86_64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$_zenver/zen.linux-x86_64.tar.xz")
+source_aarch64=("zen-browser-$_zenver-aarch64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$_zenver/zen.linux-aarch64.tar.xz")
+
+sha256sums=(@LOCAL_SUMS@)
+sha256sums_x86_64=('40c8bf8ca5027dec36fdaaacf455b773d1957685e8b5c620f2f5c3e15c596da4')
+sha256sums_aarch64=('0282a73d9cc1d98a2caedfa7761d0925d90fa86607f414a04480a06fa124fb5c')
+
+package() {
+  local size icon
+  install -d "$pkgdir"/opt "$pkgdir"/usr/bin "$pkgdir"/usr/share/applications \
+    "$pkgdir"/usr/share/zen-omarchy \
+    "$pkgdir"/usr/share/icons/hicolor/scalable/apps
+
+  cp -a zen/ "$pkgdir"/opt/zen-omarchy
+
+  # Use system dictionaries and certificates, matching Omarchy's Zen package.
+  rm -rf "$pkgdir"/opt/zen-omarchy/dictionaries \
+    "$pkgdir"/opt/zen-omarchy/hyphenation \
+    "$pkgdir"/opt/zen-omarchy/libnssckbi.so
+  ln -Ts /usr/share/hunspell "$pkgdir"/opt/zen-omarchy/dictionaries
+  ln -Ts /usr/share/hyphen "$pkgdir"/opt/zen-omarchy/hyphenation
+  ln -sf /usr/lib/libnssckbi.so "$pkgdir"/opt/zen-omarchy/libnssckbi.so
+
+  bash "$srcdir/patch-runtime.sh" "$pkgdir"/opt/zen-omarchy "$srcdir"
+
+  install -Dm755 "$srcdir/zen-omarchy" "$pkgdir"/usr/bin/zen-omarchy
+  ln -s zen-omarchy "$pkgdir"/usr/bin/zen-browser
+  install -Dm755 "$srcdir/zen-omarchy-theme" "$pkgdir"/usr/bin/zen-omarchy-theme
+
+  install -Dm644 "$srcdir/zen-userchrome.css.tpl" \
+    "$pkgdir"/usr/share/zen-omarchy/zen-userchrome.css.tpl
+  install -Dm644 "$srcdir/zen-usercontent.css.tpl" \
+    "$pkgdir"/usr/share/zen-omarchy/zen-usercontent.css.tpl
+  install -Dm644 "$srcdir/zen-omarchy.lua" \
+    "$pkgdir"/usr/share/zen-omarchy/zen-omarchy.lua
+
+  sed 's|@EXEC@|/usr/bin/zen-omarchy|g' "$srcdir/zen.desktop.in" \
+    > "$srcdir/zen.desktop"
+  install -Dm644 "$srcdir/zen.desktop" "$pkgdir"/usr/share/applications/zen.desktop
+  install -Dm644 "$srcdir/zen-omarchy.svg" \
+    "$pkgdir"/usr/share/icons/hicolor/scalable/apps/zen-omarchy.svg
+
+  for size in 16 32 48 64 128; do
+    icon="$pkgdir"/opt/zen-omarchy/browser/chrome/icons/default/default$size.png
+    if [[ -f $icon ]]; then
+      install -Dm644 "$icon" \
+        "$pkgdir"/usr/share/icons/hicolor/${size}x${size}/apps/zen-omarchy.png
+    fi
+  done
+}

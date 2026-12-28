@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
 # Zen Omarchy theme-set hook: finalize the browser CSS after the new theme is staged.
 set -u
-"$HOME/.local/bin/zen-omarchy-theme" >/dev/null 2>&1 || true
+
+if [[ -x /usr/bin/zen-omarchy-theme ]]; then
+  /usr/bin/zen-omarchy-theme >/dev/null 2>&1 || true
+elif [[ -x "$HOME/.local/bin/zen-omarchy-theme" ]]; then
+  "$HOME/.local/bin/zen-omarchy-theme" >/dev/null 2>&1 || true
+elif command -v zen-omarchy-theme >/dev/null 2>&1; then
+  zen-omarchy-theme >/dev/null 2>&1 || true
+fi

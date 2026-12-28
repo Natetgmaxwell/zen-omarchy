@@ -13,6 +13,13 @@ import tempfile
 home = os.path.expanduser("~")
 state = os.path.join(home, ".local/state/omarchy/current/theme")
 themed = os.path.join(home, ".config/omarchy/themed")
+data_dir = os.environ.get("ZEN_OMARCHY_DATA_DIR") or "/usr/share/zen-omarchy"
+omarchy_path = os.environ.get("OMARCHY_PATH") or "/usr/share/omarchy"
+template_dirs = (
+    themed,
+    data_dir,
+    os.path.join(omarchy_path, "default/themed"),
+)
 colors_path = os.path.join(state, "colors.toml")
 theme_shell_path = os.path.join(state, "shell.toml")
 user_shell_path = os.path.join(home, ".config/omarchy/shell.toml")
@@ -20,8 +27,20 @@ lock_path = os.path.join(home, ".cache/zen-omarchy-theme.lock")
 names = ("zen-userchrome", "zen-usercontent")
 
 
+def template_candidates(name):
+    return [os.path.join(directory, name + ".css.tpl") for directory in template_dirs]
+
+
+def template_path(name):
+    candidates = template_candidates(name)
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return candidates[0]
+
+
 def paths(name):
-    return os.path.join(themed, name + ".css.tpl"), os.path.join(state, name + ".css")
+    return template_path(name), os.path.join(state, name + ".css")
 
 
 def mtime(path):
@@ -31,13 +50,13 @@ def mtime(path):
         return 0
 
 
-def up_to_date(out, tpl):
-    return os.path.exists(out) and mtime(out) >= max(
-        mtime(tpl),
-        mtime(colors_path),
-        mtime(theme_shell_path),
-        mtime(user_shell_path),
-    )
+def up_to_date(out, name):
+    inputs = template_candidates(name) + [
+        colors_path,
+        theme_shell_path,
+        user_shell_path,
+    ]
+    return os.path.exists(out) and mtime(out) >= max(mtime(path) for path in inputs)
 
 
 # ---------------------------------------------------------------- shell.toml
@@ -989,14 +1008,14 @@ def render(name):
 
 
 ensure_only = "--ensure" in sys.argv[1:]
-if ensure_only and all(up_to_date(paths(n)[1], paths(n)[0]) for n in names):
+if ensure_only and all(up_to_date(paths(n)[1], n) for n in names):
     sys.exit(0)
 
 os.makedirs(os.path.dirname(lock_path), exist_ok=True)
 lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
 try:
     fcntl.flock(lock_fd, fcntl.LOCK_EX)
-    if ensure_only and all(up_to_date(paths(n)[1], paths(n)[0]) for n in names):
+    if ensure_only and all(up_to_date(paths(n)[1], n) for n in names):
         sys.exit(0)
     for name in names:
         render(name)
