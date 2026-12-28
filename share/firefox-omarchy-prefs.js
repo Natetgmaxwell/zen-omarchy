@@ -15,7 +15,8 @@ pref("zen.view.show-clear-tabs-button", false);
 // Web apps: Firefox Taskbar Tabs, styled as pure page windows by the theme.
 pref("browser.taskbarTabs.enabled", true);
 
-// Flat, opaque Omarchy chrome.
+// Omarchy chrome: Hyprland owns window opacity and blur.
+// Keep Zen's own acrylic and Linux transparency off to avoid double layers.
 pref("zen.view.window.scheme", 0);
 pref("zen.theme.acrylic-sidebar", false);
 pref("zen.theme.acrylic-urlbar", false);

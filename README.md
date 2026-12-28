@@ -17,6 +17,7 @@ Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's 
 - **Library rail.** The Library has its own rail with a `LIBRARY` header, compact rows, and a clear active state.
 - **Framed page.** Web content sits in a square frame with a 10px gutter and small accent corner marks.
 - **Pure-page web apps.** Firefox Taskbar Tabs (Web Apps) are enabled by default. Their windows hide the sidebar, toolbar, gutter, and frame, so an installed web app is just its page in its own window.
+- **Native Omarchy window treatment.** On Hyprland, Zen Omarchy marks its main windows and web-app windows as Omarchy transparent windows. They get the same blur and focus opacity as the terminal. The opacity follows the active theme's terminal alpha when the theme sets one. Omarchy's **Opaque Windows** and **Glassy Windows** modes still override it.
 - **No page changes.** Zen Omarchy styles the browser only. Web pages keep their own colors, fonts, and layout.
 
 | New tab page | Library rail |
@@ -68,8 +69,11 @@ Zen Omarchy does not have its own colors. It reads the active Omarchy theme.
 - `share/zen-usercontent.css.tpl` styles the new tab page.
 - `bin/zen-omarchy-theme` renders both templates.
 - `share/omarchy-theme.js` is built into the fork runtime. It watches the rendered theme CSS and updates open Zen windows.
+- `share/zen-omarchy.lua` tags Zen Omarchy windows for Hyprland. `install.sh` copies it to `~/.config/hypr/zen-omarchy.lua` and loads it before Omarchy's toggles.
 
-Run `omarchy theme set` as usual. The browser controls and new tab page change at once. Each window uses the new theme without a restart.
+Run `omarchy theme set` as usual. The browser controls and new tab page change at once. Each window uses the new theme without a restart. Hyprland reloads the theme's window rules too, so the opacity matches the new terminal alpha.
+
+The browser does not use Zen's own acrylic or transparent CSS layers. Hyprland handles all window transparency and blur. This keeps Omarchy's **Appearance → Windows → Window Opacity** modes correct: Opaque makes Zen solid, and Glassy makes it fully glassy.
 
 To change the style, edit the templates. Then run `./install.sh` again.
 
@@ -77,7 +81,7 @@ To change the style, edit the templates. Then run `./install.sh` again.
 
 - All browser text uses one monospace family.
 - Spacing uses a 4px base. Labels and captions are 9–10px, body text is 12px, and titles are 13–14px.
-- The interface has no rounded corners, blur, or shadows.
+- Browser controls have square corners and no CSS blur or shadows. Hyprland adds the window blur that matches the terminal.
 - Idle controls use a 4% fill. Hover uses 8%. Selected uses 18%.
 - The sidebar is the lifted Omarchy bar surface. The page gutter is the deep background.
 - Command palette and menus use a 2px gradient border.
@@ -95,6 +99,7 @@ To change the style, edit the templates. Then run `./install.sh` again.
 | `share/zen-userchrome.css.tpl` | Browser control styles |
 | `share/zen-usercontent.css.tpl` | New tab page styles |
 | `share/omarchy-theme.js` | Live theme watcher built into the fork runtime |
+| `share/zen-omarchy.lua` | Hyprland transparency and blur integration |
 | `share/firefox-omarchy-prefs.js` | Fork default settings |
 | `share/brand.ftl` | Fork name and branding |
 | `share/zen.desktop.in` | Desktop entry template |
@@ -112,6 +117,14 @@ rm -f ~/.config/omarchy/themed/zen-userchrome.css.tpl
 rm -f ~/.config/omarchy/themed/zen-usercontent.css.tpl
 rm -f ~/.local/share/applications/zen.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/zen-omarchy.svg
+```
+
+Also remove the Hyprland module and its loader line. Then reload Hyprland:
+
+```bash
+rm -f ~/.config/hypr/zen-omarchy.lua
+sed -i '/-- >>> zen-omarchy >>>/,/-- <<< zen-omarchy <<</d' ~/.config/hypr/hyprland.lua
+omarchy-restart-hyprctl
 ```
 
 ## License

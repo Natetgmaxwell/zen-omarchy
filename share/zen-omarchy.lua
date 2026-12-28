@@ -1,0 +1,102 @@
+-- Zen Omarchy · native Hyprland integration.
+--
+-- Tags every Zen Omarchy window as one of Omarchy's transparent windows, so
+-- the browser gets the same compositor blur and window treatment as the
+-- terminal. When the active theme ships a terminal opacity, that value is used;
+-- otherwise Omarchy's standard active/inactive transparency applies. Omarchy's
+-- window-opaque and window-glassy toggles load after this module and still
+-- override the result.
+
+if not (o and o.transparent_window) then
+  return
+end
+
+local home = os.getenv("HOME") or ""
+
+local function trim(value)
+  return (value or ""):match("^%s*(.-)%s*$")
+end
+
+local function read(path)
+  local file = io.open(path, "r")
+  if not file then
+    return nil
+  end
+  local text = file:read("*a")
+  file:close()
+  return text
+end
+
+-- Terminal opacity, in the order Omarchy terminals read their configs.
+local function terminal_alpha(dir)
+  local text = read(dir .. "/alacritty.toml")
+  if text then
+    local value = text:match("opacity%s*=%s*([%d%.]+)")
+    if value then
+      return tonumber(value)
+    end
+  end
+
+  text = read(dir .. "/foot.ini")
+  if text then
+    -- The last alpha wins, as it does when foot reads the file.
+    local found
+    for value in ("\n" .. text):gmatch("\n%s*alpha%s*=%s*([%d%.]+)") do
+      found = tonumber(value)
+    end
+    if found then
+      return found
+    end
+  end
+
+  text = read(dir .. "/ghostty.conf")
+  if text then
+    local value = text:match("background%-opacity%s*=%s*([%d%.]+)")
+    if value then
+      return tonumber(value)
+    end
+  end
+
+  text = read(dir .. "/kitty.conf")
+  if text then
+    local value = text:match("background_opacity%s*=?%s*([%d%.]+)")
+    if value then
+      return tonumber(value)
+    end
+  end
+
+  return nil
+end
+
+local function valid(value)
+  return value and value >= 0.3 and value <= 1.0
+end
+
+local state = home .. "/.local/state/omarchy/current"
+local theme = trim(read(state .. "/theme.name"))
+
+local alpha
+local dirs = { state .. "/theme" }
+if theme ~= "" and theme ~= "." and theme ~= ".." and not theme:find("[/\\]") then
+  dirs[#dirs + 1] = home .. "/.config/omarchy/themes/" .. theme
+  dirs[#dirs + 1] = (os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/themes/" .. theme
+end
+
+for _, dir in ipairs(dirs) do
+  alpha = terminal_alpha(dir)
+  if valid(alpha) then
+    break
+  end
+  alpha = nil
+end
+
+local opacity
+if valid(alpha) then
+  local value = string.format("%.3f", alpha):gsub("0+$", ""):gsub("%.$", "")
+  opacity = value .. " " .. value
+end
+
+-- Main Zen Omarchy windows end in "— Zen Omarchy"; taskbar-tab web apps end in
+-- "in Zen Omarchy" and use their site's own Wayland class. Hyprland matches the
+-- whole title, so lead with .* to cover both.
+o.transparent_window({ title = ".*Zen Omarchy$" }, opacity)

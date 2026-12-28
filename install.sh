@@ -83,6 +83,40 @@ install -Dm644 "$REPO/share/zen-usercontent.css.tpl" "$HOME/.config/omarchy/them
 # Live theme updates are built into browser.xhtml; remove the old Marionette hook.
 rm -f "$HOME/.config/omarchy/hooks/theme-set.d/zen-reload"
 
+say "Installing native Hyprland integration (window opacity follows the active theme)"
+install -Dm644 "$REPO/share/zen-omarchy.lua" "$HOME/.config/hypr/zen-omarchy.lua"
+hyprland_config="$HOME/.config/hypr/hyprland.lua"
+if [[ -f $hyprland_config ]]; then
+  python3 - "$hyprland_config" <<'PY'
+import sys
+
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+require_line = 'require("hypr.zen-omarchy")'
+block = (
+    "-- >>> zen-omarchy >>>\n"
+    + require_line
+    + "\n-- <<< zen-omarchy <<<\n"
+)
+
+if require_line not in text:
+    anchor = 'require("default.hypr.toggles")'
+    if anchor in text:
+        text = text.replace(anchor, block + anchor, 1)
+    else:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        text += "\n" + block
+    open(path, "w", encoding="utf-8").write(text)
+PY
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v omarchy-restart-hyprctl >/dev/null; then
+    omarchy-restart-hyprctl || true
+  fi
+else
+  echo "  No ~/.config/hypr/hyprland.lua found." >&2
+  echo "  Add require(\"hypr.zen-omarchy\") before require(\"default.hypr.toggles\")." >&2
+fi
+
 say "Installing icon and desktop entry (keeps zen.desktop id for external links)"
 install -Dm644 "$REPO/share/zen-omarchy.svg" \
   "$HOME/.local/share/icons/hicolor/scalable/apps/zen-omarchy.svg"
@@ -119,6 +153,7 @@ Zen Omarchy installed.
   runtime   $FORK
   launcher  $HOME/.local/bin/zen-omarchy
   theme     $HOME/.config/omarchy/themed/zen-userchrome.css.tpl
+  hyprland  $HOME/.config/hypr/zen-omarchy.lua
   watcher   built into the fork runtime (live themes, no WebDriver)
 
 Keyboard: Ctrl+L command palette · Ctrl+T new tab · Ctrl+W close tab
