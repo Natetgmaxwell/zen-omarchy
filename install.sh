@@ -1,17 +1,49 @@
 #!/usr/bin/env bash
-# Zen Omarchy installer — no sudo; everything lives in $HOME.
+# Zen Omarchy installer — no sudo for the fork; everything lives in $HOME.
 set -euo pipefail
 
-REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -n ${BASH_SOURCE[0]:-} ]]; then
+  REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+else
+  REPO=""
+fi
+
+# Support `curl -fsSL .../install.sh | bash`: the script has no checkout next
+# to it, so fetch the repository tarball and run the real installer from there.
+if [[ -z $REPO || ! -f "$REPO/share/zen-userchrome.css.tpl" ]]; then
+  for cmd in curl tar; do
+    command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
+  done
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  ref="${ZEN_OMARCHY_REF:-master}"
+  url="${ZEN_OMARCHY_ARCHIVE_URL:-https://github.com/Natetgmaxwell/zen-omarchy/archive/refs/heads/$ref.tar.gz}"
+  printf '\n==> Downloading Zen Omarchy (%s)\n' "$ref"
+  curl -fsSL "$url" | tar -xz -C "$tmp"
+  repo_dir="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+  [[ -n $repo_dir ]] || { echo "Zen Omarchy download did not contain a source directory" >&2; exit 1; }
+  bash "$repo_dir/install.sh" "$@" < /dev/null
+  exit $?
+fi
+
 ZEN_SOURCE="${ZEN_SOURCE:-/opt/zen-browser-bin}"
 FORK="$HOME/.local/opt/zen-omarchy"
 
 for cmd in cp zip unzip python3 install omarchy-theme-color; do
   command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
 done
-[[ -x "$ZEN_SOURCE/zen-bin" ]] || { echo "Zen not found at $ZEN_SOURCE" >&2; exit 1; }
 
 say() { printf '\n==> %s\n' "$*"; }
+
+if [[ ! -x "$ZEN_SOURCE/zen-bin" && $ZEN_SOURCE == /opt/zen-browser-bin ]]; then
+  say "Zen Browser is not installed; installing the base zen-browser-bin package"
+  if command -v omarchy-pkg-add >/dev/null; then
+    omarchy-pkg-add zen-browser-bin
+  else
+    sudo pacman -S --noconfirm --needed zen-browser-bin
+  fi
+fi
+[[ -x "$ZEN_SOURCE/zen-bin" ]] || { echo "Zen not found at $ZEN_SOURCE" >&2; exit 1; }
 
 say "Building Zen Omarchy runtime at $FORK"
 rm -rf "$FORK"

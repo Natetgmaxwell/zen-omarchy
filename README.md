@@ -1,28 +1,65 @@
 # Zen Omarchy
 
-A calm, keyboard-first browser for the Omarchy desktop.
+**Your desktop already knows what it should look like. Now your browser does too.**
 
-Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's vertical tabs, spaces, and Gecko engine. It replaces the browser controls with a minimal interface that follows the active Omarchy desktop.
+Zen Omarchy is a keyboard-first fork of [Zen Browser](https://zen-browser.app) for the Omarchy desktop. It keeps Zen's vertical tabs, spaces, and Gecko engine. It drops the idea that a browser needs a color scheme of its own.
+
+It wears the theme you already use. Change the Omarchy theme and every open Zen Omarchy window changes with it. Not on the next launch. Not after you hunt for a matching browser theme. Now.
 
 ![Zen Omarchy with the MDN CSS page open](docs/main.png)
 
-## What is different
+## Install in one command
 
-- **Command palette.** Press `Ctrl+L` or click the address bar. The command palette opens in the center of the window. The page and the sidebar dim behind it.
-- **Keyboard first.** There is no New Tab button. Press `Ctrl+T` to open a new tab. The footer shows a small `CTRL T` hint.
-- **Live Omarchy themes.** Zen Omarchy uses the active Omarchy palette, fonts, spacing, control states, and surfaces. Run `omarchy theme set` to change the theme. All open Zen windows update at once.
-- **Live desktop geometry.** The browser follows Hyprland's `decoration:rounding` and `general:gaps_out`. The corners and the page frame update when Hyprland reloads its configuration.
-- **Live text size.** The browser follows `omarchy display text size` and `~/.config/omarchy/shell.toml`. Text and controls scale with the Omarchy shell.
-- **Normal sign-in.** Zen Omarchy does not start Marionette or WebDriver. Google sign-in and other site checks accept the browser.
-- **Omarchy new tab page.** The new tab page shows the Omarchy wordmark on an ink canvas. It also shows two useful key hints: `Ctrl+L` and `Ctrl+Tab`.
-- **Pinned tabs.** Pinned tabs show as two-column tiles. Each tile has a 16px icon. If a site has no icon, the tile shows a letter badge.
+```bash
+curl -fsSL https://raw.githubusercontent.com/Natetgmaxwell/zen-omarchy/master/install.sh | bash
+```
+
+That is the whole install. The script downloads the fork, installs the base Zen Browser package if it is missing, builds Zen Omarchy in `~/.local/opt/zen-omarchy`, and connects it to your active Omarchy theme and Hyprland configuration. Your Zen profile and tabs stay where they are. Restart Zen once when the script finishes.
+
+Only the base `zen-browser-bin` package needs `sudo`, and only if Zen Browser is not already installed. The fork itself lives entirely in your home directory.
+
+If you already have this repository, run:
+
+```bash
+./install.sh
+```
+
+Close Zen before you run the installer. After the one-time restart, the new process uses the fork runtime and the name **Zen Omarchy**.
+
+## One theme. Every surface follows it.
+
+Most browsers let you choose a theme. Zen Omarchy reads the theme your desktop is already using.
+
+It reads the active Omarchy palette, the merged Omarchy shell tokens from `shell.toml`, and Hyprland's live corner radius and gaps. It turns them into the browser's own styles. There is no Zen color palette to keep in sync. There is no browser theme to install after every desktop change.
+
+Run `omarchy theme set`. Every open Zen Omarchy window changes at once. The sidebar takes your Omarchy bar surface. Panels take your popup tokens. Menus take your menu tokens. The command palette takes your launcher tokens. Controls take your normal, hover, focus, selected, and pressed states. The new tab page takes your palette and your Omarchy wordmark.
+
+| Change this in Omarchy | Watch this change in Zen Omarchy |
+| --- | --- |
+| `omarchy theme set <theme>` | Palette, sidebar, menus, panels, controls, command palette, and new tab page update in every open window |
+| `omarchy display text size <size>` or `~/.config/omarchy/shell.toml` | Text, controls, spacing, and popup layout scale with the Omarchy shell |
+| `decoration:rounding` in Hyprland | Browser controls, frames, menus, and panels change corner radius |
+| `general:gaps_out` in Hyprland | The page gutter and rounded page frame resize |
+| A theme's terminal alpha or Omarchy's window opacity mode | Zen Omarchy windows use the same native Hyprland blur and opacity treatment as the terminal |
+| `omarchy theme set` while Zen is already open | Open windows restyle in place; hidden windows catch up when shown |
+
+The browser does not use Zen's own acrylic or transparent CSS layers. Hyprland handles window transparency and blur. That keeps Omarchy's **Appearance → Windows → Window Opacity** modes correct: **Opaque** makes Zen Omarchy solid, and **Glassy** makes it fully glassy.
+
+## What Zen Omarchy adds to Zen
+
+- **Command palette.** Press `Ctrl+L` or click the address bar. The palette opens in the center of the window. The page and sidebar dim behind it.
+- **Keyboard first.** There is no New Tab button. Press `Ctrl+T`. The footer shows a small `CTRL T` hint.
+- **Live desktop geometry.** Corners and the page frame follow Hyprland's `decoration:rounding` and `general:gaps_out`. They update when Hyprland reloads its configuration.
+- **Live text size.** Text and controls follow `omarchy display text size` and `~/.config/omarchy/shell.toml`.
+- **Framed page.** Web content sits in a rounded frame with a gutter from the active Hyprland gap setting. Small accent marks show the page bounds.
+- **Pinned tabs.** Pinned tabs show as two-column tiles with a 16px icon. If a site has no icon, the tile shows a letter badge.
 - **Library rail.** The Library has its own rail with a `LIBRARY` header, compact rows, and a clear active state.
-- **Framed page.** Web content sits in a rounded frame with a gutter that follows the active Hyprland gap setting. Small accent corner marks show the page bounds.
-- **Pure-page web apps.** Firefox Taskbar Tabs (Web Apps) are enabled by default. Their windows hide the sidebar, toolbar, gutter, and frame, so an installed web app is just its page in its own window.
-- **Omarchy web apps.** When Zen Omarchy is the default browser, `omarchy-launch-webapp` uses `zen-omarchy-webapp`. It reads the app name and icon from the desktop entry, registers a stable Taskbar Tab in every profile, focuses an existing window, or opens a new one. The window class follows Chromium's `chrome-<host>_<path>-Default` format, so Omarchy desktop entries, the dock, notifications, and Hyprland rules work unchanged.
-- **Native Omarchy shortcuts.** `Alt+Shift+L` copies the current URL to the system clipboard and sends the Omarchy notification. `Alt+Shift+D` sends the current http(s) URL to Omarchy's yt-dlp download worker. Zen's Library toggle moves to `Alt+Shift+B`.
+- **Omarchy new tab page.** The new tab page shows the Omarchy wordmark on an ink canvas. It also shows two useful key hints: `Ctrl+L` and `Ctrl+Tab`.
+- **Pure-page web apps.** Firefox Taskbar Tabs (Web Apps) are enabled by default. Their windows hide the sidebar, toolbar, gutter, and frame, so an installed web app is only its page in its own window.
+- **Omarchy web apps.** When Zen Omarchy is the default browser, `omarchy-launch-webapp` calls `zen-omarchy-webapp`. It reads the app name and icon from the desktop entry, writes a stable Taskbar Tab to every profile, focuses an existing window, or opens a new one. The window class follows Chromium's `chrome-<host>_<path>-Default` format, so desktop entries, the dock, notifications, and Hyprland rules work unchanged.
+- **Native Omarchy shortcuts.** `Alt+Shift+L` copies the current URL to the system clipboard and sends an Omarchy notification. `Alt+Shift+D` sends the current http(s) URL to Omarchy's yt-dlp download worker. Zen's Library toggle moves to `Alt+Shift+B`.
 - **DRM video.** When Omarchy provides the `widevine` package (Apple Silicon includes it), the launcher adds its system Widevine CDM to `MOZ_GMP_PATH`.
-- **Native Omarchy window treatment.** On Hyprland, Zen Omarchy marks its main windows and web-app windows as Omarchy transparent windows. They get the same blur and focus opacity as the terminal. The opacity follows the active theme's terminal alpha when the theme sets one. Omarchy's **Opaque Windows** and **Glassy Windows** modes still override it.
+- **Normal sign-in.** Zen Omarchy does not start Marionette or WebDriver. Google sign-in and other site checks accept the browser.
 - **No page changes.** Zen Omarchy styles the browser only. Web pages keep their own colors, fonts, and layout.
 - **No profile setup.** The fork loads its controls and new tab styles as agent sheets inside the browser. It does not edit `userChrome.css`, `userContent.css`, or profile settings.
 
@@ -33,20 +70,20 @@ Zen Omarchy is a fork of [Zen Browser](https://zen-browser.app). It keeps Zen's 
 ## Requirements
 
 - Omarchy on Arch Linux.
-- For a package install: the `zen-omarchy-bin` package from the Omarchy package repository. New Omarchy installs include it as the default browser.
-- For a developer install: Zen Browser installed at `/opt/zen-browser-bin` (or set `ZEN_SOURCE`), plus `python3`, `zip`, `unzip`, and `omarchy-theme-color`.
+- `python3`, `zip`, `unzip`, and `omarchy-theme-color` for the home-directory install.
+- Zen Browser at `/opt/zen-browser-bin` (or set `ZEN_SOURCE`). The one-command installer installs the base `zen-browser-bin` package if it is missing.
 
-A package install uses normal system packages. A developer install does not need root access. It copies Zen to `~/.local/opt/zen-omarchy` and does not change `/opt/zen-browser-bin`.
+For the system package path, use the `zen-omarchy-bin` package from the Omarchy package repository. New Omarchy installs include it as the default browser.
 
-## Install
+## Other install paths
 
-### Omarchy package path
+### Omarchy package
 
-This is the path for a Zen Omarchy release that ships with Omarchy. It removes the manual install and update commands.
+This is the clean system install when Zen Omarchy ships with Omarchy. It removes the manual install and update commands.
 
-`packaging/stage.sh` creates a self-contained package directory for `zen-omarchy-bin`. The package builds the fork from the upstream Zen release at build time. It installs the patched runtime in `/opt/zen-omarchy`, the launchers and `zen-omarchy-webapp` in `/usr/bin`, the theme resources in `/usr/share/zen-omarchy`, and the desktop entry as `zen.desktop`. A staged copy is prepared under `pkgbuilds/zen-omarchy-bin` in `omarchy-pkgs`.
+`packaging/stage.sh` creates a self-contained package directory for `zen-omarchy-bin`. The package builds the fork from the upstream Zen release at build time. It installs the patched runtime in `/opt/zen-omarchy`, the launchers and `zen-omarchy-webapp` in `/usr/bin`, the theme resources in `/usr/share/zen-omarchy`, and the desktop entry as `zen.desktop`. A staged copy lives under `pkgbuilds/zen-omarchy-bin` in `omarchy-pkgs`.
 
-Users install it, select it, and update it with normal Omarchy commands:
+Install, select, and update it with normal Omarchy commands:
 
 ```bash
 omarchy install browser zen
@@ -64,19 +101,17 @@ cd /tmp/zen-omarchy-bin
 makepkg -s
 ```
 
-`docs/omarchy-integration.md` lists the matching changes in the Omarchy and `omarchy-pkgs` repositories, including the default-browser setup, web app integration, live theme hook, lifecycle handling, and tests.
+`docs/omarchy-integration.md` lists the matching changes in the Omarchy and `omarchy-pkgs` repositories, including default-browser setup, web app integration, the live theme hook, lifecycle handling, and tests.
 
 ### Developer install
 
-For work on this repository before the package is available, run:
+For work on this repository:
 
 ```bash
 git clone https://github.com/Natetgmaxwell/zen-omarchy.git
 cd zen-omarchy
 ./install.sh
 ```
-
-Close Zen before you run `./install.sh`. Restart Zen one time after installation. The new process uses the fork runtime and the name `Zen Omarchy`. The theme and command palette work before the restart.
 
 To update, pull the repository and run `./install.sh` again.
 
@@ -133,7 +168,7 @@ The renderer looks for its templates in this order:
 
 Run `omarchy theme set` as usual. The browser controls and new tab page change at once. Each visible window uses the new theme without a restart. Hidden windows sync when you show them.
 
-To change the text size, run `omarchy display text size <size>` or edit `~/.config/omarchy/shell.toml`. The browser updates when you save the file. The browser uses the same `shell.toml` merge order as the Omarchy shell: the active theme first, then your `~/.config/omarchy/shell.toml`.
+To change the text size, run `omarchy display text size <size>` or edit `~/.config/omarchy/shell.toml`. The browser updates when you save the file. It uses the same `shell.toml` merge order as the Omarchy shell: the active theme first, then your `~/.config/omarchy/shell.toml`.
 
 The browser reads these Omarchy shell tokens:
 
@@ -147,8 +182,6 @@ The browser reads these Omarchy shell tokens:
 - `[tooltip]` for tooltips and the link status chip.
 
 Corner radius and page gaps come from live Hyprland options. When Hyprland is not available, the browser uses sharp corners and the standard Omarchy panel gap.
-
-The browser does not use Zen's own acrylic or transparent CSS layers. Hyprland handles all window transparency and blur. This keeps Omarchy's **Appearance → Windows → Window Opacity** modes correct: Opaque makes Zen solid, and Glassy makes it fully glassy.
 
 To change the style, edit the templates. Then run `./install.sh` again.
 
@@ -167,7 +200,7 @@ To change the style, edit the templates. Then run `./install.sh` again.
 
 | Path | Purpose |
 | --- | --- |
-| `install.sh` | Build the fork runtime and install all files |
+| `install.sh` | Download, build, and install the fork runtime and integrations |
 | `bin/zen-omarchy` | Start Zen Omarchy |
 | `bin/zen-omarchy-theme` | Render the active theme and shell tokens into CSS |
 | `bin/zen-omarchy-webapp` | Open an Omarchy web app as a Zen Taskbar Tab window |
@@ -192,7 +225,7 @@ For a package install, remove the package:
 omarchy remove browser zen
 ```
 
-For a developer install, run these commands. Your Zen profile and tabs stay.
+For a home-directory install, run these commands. Your Zen profile and tabs stay.
 
 ```bash
 rm -rf ~/.local/opt/zen-omarchy

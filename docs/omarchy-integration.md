@@ -1,6 +1,6 @@
 # Shipping Zen Omarchy with Omarchy
 
-Zen Omarchy is a fork of Zen Browser. The developer `install.sh` is useful for working on this repository. The shipping path is a normal `zen-omarchy-bin` pacman package from `omacom/omarchy-pkgs` plus core integration in `omacom/omarchy`.
+Zen Omarchy is a fork of Zen Browser. The home-directory `install.sh` is useful for working on this repository or testing it now. Run it from a checkout, or run `curl -fsSL https://raw.githubusercontent.com/Natetgmaxwell/zen-omarchy/master/install.sh | bash`. The shipping path is a normal `zen-omarchy-bin` pacman package from `omacom/omarchy-pkgs` plus core integration in `omacom/omarchy`.
 
 ## The user experience
 
