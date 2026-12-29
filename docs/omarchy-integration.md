@@ -42,6 +42,15 @@ There is no clone, patch, copy, profile edit, per-user hook, or restart command 
 
 No package script writes to a user's home directory. The browser loads its CSS through the in-browser watcher as agent sheets. The launcher clears a profile's `startupCache` once when the runtime `browser/omni.ja` changes, so package updates that keep the same Zen version still load the new watcher.
 
+
+## Not a shell plugin
+
+Zen Omarchy should not be an Omarchy shell plugin.
+
+Omarchy plugins are unsandboxed QML/JS components loaded into the Quickshell desktop process. They can add bar widgets, panels, overlays, menus, and services under `~/.config/omarchy/plugins`. They are user-level, cloned from git, and cannot install a browser runtime, provide `/usr/bin/zen-browser`, update a pacman package, or own `zen.desktop` and XDG browser handling. Putting the browser in a shell plugin would also tie browser theming to the shell process being alive.
+
+Use a pacman package in `omarchy-pkgs` plus core Omarchy integration. A small optional shell plugin could still add a Zen Omarchy bar widget or menu shortcut later, but it is not part of the 100x path.
+
 ## Omarchy changes needed
 
 These changes belong in `omacom/omarchy` and `omacom/omarchy-pkgs`.
@@ -95,13 +104,28 @@ For a complete Omarchy browser, extend `omarchy-launch-webapp` to dispatch to a 
 - Launch `zen-omarchy -taskbar-tab <uuid> -new-window <url> -container 0` when the window is not open.
 - Focus the existing window when it is already open.
 - Resolve the app name and icon from the matching desktop entry.
+- Accept extra browser arguments used by Omarchy launchers, or reject unsupported Chromium-only flags cleanly.
 
-The existing `zen-x-app` and `omarchy-zen-x-install` scripts in the personal `omarchy-config` repository are a working proof of this pattern for one app. A generic helper belongs in the package and an Omarchy web-app integration should call it.
+Web apps also assume Chromium window classes across Omarchy. Update these together:
+
+- `bin/omarchy-webapp-window-class` generates `chrome-<host>_<path>-Default` classes.
+- `bin/omarchy-webapp-install` writes desktop entries with `StartupWMClass=chrome-...` and uses `omarchy-launch-or-focus-webapp` patterns.
+- `shell/plugins/dock/Dock.qml`, `DockModel.js`, and `shell/plugins/notifications/Service.qml` recognize `chrome-` classes for icons and notification replacement.
+- Hyprland rules for the captive portal and Game Vibes match `chrome-...` classes.
+- `default/hypr/apps/browser.lua` tags `zen` as a Firefox-based browser, but Zen Taskbar Tab windows use the app's own class, not `zen`.
+
+The existing `zen-x-app` and `omarchy-zen-x-install` scripts in the personal `omarchy-config` repository are a working proof of this pattern for one app, including the custom window class and dock icon mapping. A generic helper belongs in the package and an Omarchy web-app integration should call it.
 
 ### Browser parity notes
 
-- Omarchy's Copy URL and Download Video extensions are Chromium-only. If Zen Omarchy becomes Omarchy's default browser, add native equivalents or document their absence.
+- Omarchy's Copy URL and Download Video extensions are Chromium-only. If Zen Omarchy becomes Omarchy's default browser, add native shortcuts and native messaging helpers or document their absence. Omarchy's Chromium native-messaging installers only write Chromium profile directories.
+- Test Widevine/DRM streaming. The `widevine` package registers a CDM for Chromium and Firefox; verify whether Zen Omarchy needs a `/opt/widevine` link or a policy change before it becomes the default.
+- `omarchy-launch-browser-prewarm` is Chromium-only. Keep Zen as a no-op there unless Zen gains a real background mode.
+- `omarchy-cmd-browser-handoff` is Chromium-only. Zen's own single-instance handoff is slower but correct; add a Zen path only if cold-launch latency matters.
+- Captive portal sign-in launches an isolated Chromium profile. That can stay Chromium-specific unless Omarchy wants one browser for every flow.
 - Update `manual/23-browsers.md` and its translations: Zen Omarchy gets live Omarchy theming and native compositor transparency, unlike upstream Zen.
+- Update `etc/skel/.config/mimeapps.list` or the first-run default browser setup if Zen Omarchy should be the default on new installs. Existing installs keep the standard `omarchy default browser zen` flow.
+- Add `replaces=('zen-browser-bin')` only with maintainer agreement, so existing upstream Zen installs migrate without a manual `pacman -R` or file conflict.
 
 ## Suggested rollout
 
