@@ -102,6 +102,14 @@
     );
     sss.loadAndRegisterSheet(uri, AGENT);
     Services[key] = uri.spec;
+    try {
+      const win = Services.wm.getMostRecentWindow("navigator:browser");
+      if (win) {
+        win
+          .getComputedStyle(win.document.documentElement)
+          .getPropertyValue("--om-bg");
+      }
+    } catch (e) {}
   }
 
   async function read(path) {

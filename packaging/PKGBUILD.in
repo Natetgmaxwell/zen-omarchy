@@ -1,13 +1,13 @@
 # Maintainer: Zen Omarchy contributors
 pkgname=zen-omarchy-bin
-_zenver=1.28b
-pkgver=$_zenver
+pkgver=1.28b
 pkgrel=1
 pkgdesc="Keyboard-first Omarchy fork of Zen Browser with live desktop theming"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Natetgmaxwell/zen-omarchy"
 license=('MPL-2.0')
 depends=('gtk3' 'libxt' 'mime-types' 'dbus-glib' 'nss' 'ttf-font' 'systemd' 'ffmpeg' 'python' 'omarchy')
+makedepends=('python' 'unzip' 'zip')
 optdepends=(
   'networkmanager: Location detection via available WiFi networks'
   'libnotify: Notification integration'
@@ -15,6 +15,7 @@ optdepends=(
   'speech-dispatcher: Text-to-Speech'
   'hunspell-en_US: Spell checking, American English'
   'hyprland: Live corner radius and gap tokens'
+  'widevine: Play DRM-protected video'
 )
 options=(!strip !debug)
 provides=("zen-browser=$pkgver")
@@ -23,19 +24,22 @@ conflicts=('zen-browser' 'zen-browser-bin')
 source=(
   'zen-omarchy'
   'zen-omarchy-theme'
+  'zen-omarchy-webapp'
   'zen-omarchy.lua'
   'zen-userchrome.css.tpl'
   'zen-usercontent.css.tpl'
   'omarchy-theme.js'
+  'omarchy-shortcuts.js'
   'firefox-omarchy-prefs.js'
   'brand.ftl'
   'zen.desktop.in'
   'zen-omarchy.svg'
   'policies.json'
   'patch-runtime.sh'
+  'patch-taskbar-tabs.py'
 )
-source_x86_64=("zen-browser-$_zenver-x86_64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$_zenver/zen.linux-x86_64.tar.xz")
-source_aarch64=("zen-browser-$_zenver-aarch64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$_zenver/zen.linux-aarch64.tar.xz")
+source_x86_64=("zen-browser-$pkgver-x86_64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$pkgver/zen.linux-x86_64.tar.xz")
+source_aarch64=("zen-browser-$pkgver-aarch64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$pkgver/zen.linux-aarch64.tar.xz")
 
 sha256sums=(@LOCAL_SUMS@)
 sha256sums_x86_64=('40c8bf8ca5027dec36fdaaacf455b773d1957685e8b5c620f2f5c3e15c596da4')
@@ -62,6 +66,7 @@ package() {
   install -Dm755 "$srcdir/zen-omarchy" "$pkgdir"/usr/bin/zen-omarchy
   ln -s zen-omarchy "$pkgdir"/usr/bin/zen-browser
   install -Dm755 "$srcdir/zen-omarchy-theme" "$pkgdir"/usr/bin/zen-omarchy-theme
+  install -Dm755 "$srcdir/zen-omarchy-webapp" "$pkgdir"/usr/bin/zen-omarchy-webapp
 
   install -Dm644 "$srcdir/zen-userchrome.css.tpl" \
     "$pkgdir"/usr/share/zen-omarchy/zen-userchrome.css.tpl

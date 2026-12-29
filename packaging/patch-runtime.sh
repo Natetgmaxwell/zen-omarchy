@@ -36,15 +36,20 @@ import sys
 path = sys.argv[1]
 text = open(path, encoding="utf-8").read()
 needle = '<script src="chrome://browser/content/global-scripts.js"></script>'
-tag = '\n  <script src="chrome://browser/content/omarchy-theme.js"></script>'
-if tag not in text:
+tags = [
+    '\n  <script src="chrome://browser/content/omarchy-theme.js"></script>',
+    '\n  <script src="chrome://browser/content/omarchy-shortcuts.js"></script>',
+]
+if any(tag not in text for tag in tags):
     if needle not in text:
         raise SystemExit("patch-runtime: browser.xhtml script anchor not found")
-    text = text.replace(needle, needle + tag, 1)
+    text = text.replace(needle, needle + "".join(tag for tag in tags if tag not in text), 1)
     open(path, "w", encoding="utf-8").write(text)
 PY
 install -Dm644 "$src/omarchy-theme.js" \
   "$tmp/chrome/browser/content/browser/omarchy-theme.js"
+install -Dm644 "$src/omarchy-shortcuts.js" \
+  "$tmp/chrome/browser/content/browser/omarchy-shortcuts.js"
 
 (
   cd "$tmp"
@@ -52,5 +57,13 @@ install -Dm644 "$src/omarchy-theme.js" \
     defaults/preferences/firefox.js \
     localization/en-US/branding/brand.ftl \
     chrome/browser/content/browser/browser.xhtml \
-    chrome/browser/content/browser/omarchy-theme.js
+    chrome/browser/content/browser/omarchy-theme.js \
+    chrome/browser/content/browser/omarchy-shortcuts.js
 )
+
+
+# External Taskbar Tab launchers (zen-omarchy-webapp) write the shared profile
+# registry while the browser may already be running. Firefox loads that registry
+# only once at startup, so let the -taskbar-tab handler reload it before
+# deciding that the requested ID is missing and creating a random-ID tab.
+python3 "$src/patch-taskbar-tabs.py" "$runtime/omni.ja"

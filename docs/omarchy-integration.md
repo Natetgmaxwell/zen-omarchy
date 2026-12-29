@@ -1,10 +1,11 @@
 # Shipping Zen Omarchy with Omarchy
 
-Zen Omarchy is a fork of Zen Browser. The developer `install.sh` is useful for working on this repository, but it is not the final user path. The final path is a normal Omarchy package with native Omarchy integration.
+Zen Omarchy is a fork of Zen Browser. The developer `install.sh` is useful for working on this repository. The shipping path is a normal `zen-omarchy-bin` pacman package from `omacom/omarchy-pkgs` plus core integration in `omacom/omarchy`.
 
-## The intended user experience
+## The user experience
 
-- Install and select the browser from Omarchy:
+- New Omarchy installs include `zen-omarchy-bin` as the default browser.
+- Install or select the browser from Omarchy:
 
   ```bash
   omarchy install browser zen
@@ -18,17 +19,17 @@ Zen Omarchy is a fork of Zen Browser. The developer `install.sh` is useful for w
   ```
 
 - Theme changes, `omarchy display text size`, and Hyprland rounding or gap changes update the browser live.
-- Web apps from Omarchy open as Zen Taskbar Tab windows, not Chromium windows.
+- Omarchy web apps open as Zen Taskbar Tab windows, not Chromium windows.
 - Existing `~/.config/zen` profiles, tabs, logins, and `zen.desktop` keep working.
-
-There is no clone, patch, copy, profile edit, per-user hook, or restart command in this flow.
+- DRM video uses the system `widevine` package when Omarchy provides it (Apple Silicon already includes it).
+- Existing `Alt+Shift+L` and `Alt+Shift+D` shortcuts work through native Zen code.
 
 ## Package layout
 
-`packaging/stage.sh` turns this repository into a self-contained package directory suitable for a pull request to `omacom/omarchy-pkgs`:
+`packaging/stage.sh` turns this repository into a self-contained package directory for `omacom/omarchy-pkgs`. The package recipe is in `pkgbuilds/zen-omarchy-bin`.
 
 - Package name: `zen-omarchy-bin`
-- Provides: `zen-browser`
+- Provides: `zen-browser=$pkgver`
 - Conflicts: `zen-browser`, `zen-browser-bin`
 - Builds from the pinned upstream Zen release and patches the runtime at package build time, not on the user's machine.
 - Installs:
@@ -36,104 +37,118 @@ There is no clone, patch, copy, profile edit, per-user hook, or restart command 
   - `/usr/bin/zen-omarchy` — launcher
   - `/usr/bin/zen-browser` — compatibility symlink for Omarchy's browser checks
   - `/usr/bin/zen-omarchy-theme` — CSS renderer
+  - `/usr/bin/zen-omarchy-webapp` — Taskbar Tab web app helper
   - `/usr/share/zen-omarchy/` — CSS templates and Hyprland module
   - `/usr/share/applications/zen.desktop` — keeps Omarchy's `zen.desktop` browser ID
   - `/usr/share/icons/hicolor/.../apps/zen-omarchy.*` — icons
 
-No package script writes to a user's home directory. The browser loads its CSS through the in-browser watcher as agent sheets. The launcher clears a profile's `startupCache` once when the runtime `browser/omni.ja` changes, so package updates that keep the same Zen version still load the new watcher.
+No package script writes to a user's home directory. The browser loads its CSS through the in-browser watcher as agent sheets. The launcher clears a profile's `startupCache` once when the runtime `browser/omni.ja` changes, so package updates that keep the same Zen version still load the new scripts.
 
+The package build patches the runtime in these places:
 
-## Not a shell plugin
+- `packaging/patch-runtime.sh` sets the name and branding, adds `firefox-omarchy-prefs.js` and `brand.ftl`, and inserts `omarchy-theme.js` and `omarchy-shortcuts.js` into `browser.xhtml`.
+- `packaging/patch-taskbar-tabs.py` lets the `-taskbar-tab` command line handler reload the profile's `taskbartabs.json` before it creates a random-ID duplicate. This lets `zen-omarchy-webapp` register a web app while Zen is already running.
+- The package declares `makedepends=('python' 'unzip' 'zip')` because package-time patching uses those tools.
 
-Zen Omarchy should not be an Omarchy shell plugin.
+## Omarchy core integration
 
-Omarchy plugins are unsandboxed QML/JS components loaded into the Quickshell desktop process. They can add bar widgets, panels, overlays, menus, and services under `~/.config/omarchy/plugins`. They are user-level, cloned from git, and cannot install a browser runtime, provide `/usr/bin/zen-browser`, update a pacman package, or own `zen.desktop` and XDG browser handling. Putting the browser in a shell plugin would also tie browser theming to the shell process being alive.
+The Omarchy changes are prepared in the `zen-omarchy` branch of the `omarchy` worktree.
 
-Use a pacman package in `omarchy-pkgs` plus core Omarchy integration. A small optional shell plugin could still add a Zen Omarchy bar widget or menu shortcut later, but it is not part of the 100x path.
+### Default browser and install
 
-## Omarchy changes needed
+- `install/omarchy-base.packages` replaces `google-chrome` with `zen-omarchy-bin`. The existing Apple Silicon `widevine` package stays in `install/omarchy-aarch64-apple.packages`; x86_64 has no Omarchy `widevine` package, so the browser package lists `widevine` as an optional dependency.
+- `default/applications/mimeapps.list` maps `x-scheme-handler/http` and `x-scheme-handler/https` to `zen.desktop`.
+- `bin/omarchy-provision-user` sets `zen.desktop` as the default for web handlers with `xdg-mime`.
+- `bin/omarchy-default-browser` keeps the `zen` command, `zen-browser` command check, and `zen.desktop` ID. The display name is `Zen Omarchy`.
+- `bin/omarchy-install-browser` installs `zen-omarchy-bin` for the `zen` branch and announces `Zen Omarchy`.
+- `bin/omarchy-remove-browser` drops `zen-omarchy-bin` for the `zen` branch.
+- `bin/omarchy-apply-app-setup` and `install/helpers/browser-policy.sh` use `/opt/zen-omarchy/distribution` for Zen policies.
+- `default/omarchy/curated.packages` lists `zen-omarchy-bin`.
+- `default/omarchy/omarchy-menu.jsonc` and `default/i18n/en/menu.json` use `zen-omarchy-bin` guards and `Zen Omarchy` labels for setup, install, and remove.
 
-These changes belong in `omacom/omarchy` and `omacom/omarchy-pkgs`.
-
-### Browser install, default, and removal
-
-- `bin/omarchy-install-browser`
-  - Change the `zen` branch to install `zen-omarchy-bin` from the Omarchy repository with `omarchy-pkg-add`.
-  - Run `browser_policy_setup_firefox_distribution /opt/zen-omarchy/distribution`.
-  - Keep `post-install zen` dispatch and the Wayland setup.
-- `bin/omarchy-remove-browser`
-  - Change the `zen` branch to drop `zen-omarchy-bin`.
-  - Keep the fallback desktop ID `zen.desktop`.
-- `bin/omarchy-default-browser`
-  - Keep the `zen` command, `zen-browser` command check, and `zen.desktop` ID. The package provides all three, so existing scripts and menu actions continue to work.
-  - Optionally update the display name to "Zen Omarchy".
-- `install/helpers/browser-policy.sh`
-  - Add `/opt/zen-omarchy/distribution` to the Firefox policy paths if Omarchy wants to manage the policy file on install.
-- `default/omarchy/omarchy-menu.jsonc`
-  - Change the three Zen package guards from `omarchy-pkg-present zen-browser-bin` to `omarchy-pkg-present zen-omarchy-bin` (Setup > Defaults > Browser, Install > Browser, Remove > Browser).
-  - Update labels and `default/i18n/*/menu.json` only if the browser is renamed in the menu.
+Existing installs keep their current default browser. Switch them with `omarchy default browser zen`.
 
 ### Live theme and Hyprland integration
 
-- Add `bin/omarchy-theme-set-zen`:
-
-  ```bash
-  #!/bin/bash
-  if omarchy-cmd-present zen-omarchy-theme; then
-    zen-omarchy-theme
-  fi
-  ```
-
-- Add `omarchy-theme-set-zen` to `other_theme_commands` in `bin/omarchy-theme-set`.
-- Add the Hyprland module from `share/zen-omarchy.lua` to Omarchy's default Hyprland configuration, loaded before `default.hypr.toggles` so Opaque and Glassy modes still override it. Its window rule matches only `.*Zen Omarchy$`, so it is safe when the package is not installed.
-- Keep the browser watcher for `omarchy display text size`, manual `shell.toml` edits, template changes, and fallback live updates.
+- `bin/omarchy-theme-set-zen` runs `zen-omarchy-theme` when the command is installed.
+- `cmd/omarchy-theme/set.go` runs `omarchy-theme-set-zen` from `otherThemeCommands`.
+- `default/hypr/zen-omarchy.lua` marks main windows and Taskbar Tab windows as Omarchy transparent windows. It follows the active theme's terminal opacity and re-renders Zen CSS on Hyprland start or config reload.
+- `default/hypr/omarchy.lua` loads `default.hypr.zen-omarchy` after `default.hypr.windows`. Omarchy's Opaque and Glassy toggles still load later and override it.
+- The browser watcher keeps handling `omarchy display text size`, manual `shell.toml` edits, template changes, and fallback live updates.
 
 ### Browser lifecycle
 
-- `bin/omarchy-runs-browser`: add `zen-bin` to the process list so open Zen Omarchy windows are detected.
-- `bin/omarchy-restart-browser`: include `zen-bin` in the clean shutdown list for the no-window case. With windows open, the existing "close windows to restart" message is then correct.
-- `bin/omarchy-launch-browser-prewarm`: leave non-Chromium browsers as a no-op. Zen has no Chromium-style background prewarm mode.
+- `bin/omarchy-runs-browser` includes `zen-bin`, so open Zen Omarchy windows are detected.
+- `bin/omarchy-restart-browser` includes `zen-bin` in the clean shutdown list for the no-window case.
+- `bin/omarchy-launch-browser-prewarm` stays a no-op for non-Chromium browsers. Zen has no Chromium-style background prewarm mode.
 
 ### Web apps
 
-`bin/omarchy-launch-webapp` currently supports Chromium-family browsers only and passes `--app=<url>`. If Zen Omarchy is the default browser, Omarchy's preinstalled web apps fail with "web apps need a Chromium-based browser".
+`bin/omarchy-launch-webapp` dispatches to `zen-omarchy-webapp` when the default browser is `zen.desktop` and the helper is installed. Other browsers keep the existing Chromium `--app=<url>` path.
 
-For a complete Omarchy browser, extend `omarchy-launch-webapp` to dispatch to a Zen helper when the default browser is `zen.desktop`. The helper needs to:
+`bin/zen-omarchy-webapp` in this repository and `/usr/bin/zen-omarchy-webapp` in the package:
 
-- Register a Taskbar Tab entry in every Zen profile (`taskbartabs/taskbartabs.json`, a stable UUID, hostname scopes, start URL, name, shortcut path, and icon).
-- Launch `zen-omarchy -taskbar-tab <uuid> -new-window <url> -container 0` when the window is not open.
-- Focus the existing window when it is already open.
-- Resolve the app name and icon from the matching desktop entry.
-- Accept extra browser arguments used by Omarchy launchers, or reject unsupported Chromium-only flags cleanly.
+- Validate that the URL is http or https.
+- Find the app name and icon from a desktop entry. It matches the URL in `Exec=` first, or `StartupWMClass=` for bundled apps such as HEY, Zoom, Game Vibes, and Theme Studio.
+- Use Chromium's window class from `omarchy-webapp-window-class` (`chrome-<host>_<path>-Default`) so existing Omarchy `StartupWMClass`, dock, notification, and Hyprland rules work unchanged.
+- Write a deterministic Taskbar Tab entry to every Zen profile, copy the icon to the profile, and focus an existing Hyprland window with that class.
+- Launch `zen-omarchy -taskbar-tab <id> -new-window <url> -container 0` for a new window.
+- Accept extra browser arguments from Omarchy launchers. Chromium-only switches such as `--user-data-dir` and `--ignore-certificate-errors` are not used by Zen Omarchy.
 
-Web apps also assume Chromium window classes across Omarchy. Update these together:
+The web app window class deliberately matches Omarchy's Chromium class. Existing Hyprland rules, the Omarchy dock, notification app matching, and desktop `StartupWMClass` entries then work with no extra Zen-specific rules. The browser runtime patch reloads the Taskbar Tab registry before falling back to a random-ID tab.
 
-- `bin/omarchy-webapp-window-class` generates `chrome-<host>_<path>-Default` classes.
-- `bin/omarchy-webapp-install` writes desktop entries with `StartupWMClass=chrome-...` and uses `omarchy-launch-or-focus-webapp` patterns.
-- `shell/plugins/dock/Dock.qml`, `DockModel.js`, and `shell/plugins/notifications/Service.qml` recognize `chrome-` classes for icons and notification replacement.
-- Hyprland rules for the captive portal and Game Vibes match `chrome-...` classes.
-- `default/hypr/apps/browser.lua` tags `zen` as a Firefox-based browser, but Zen Taskbar Tab windows use the app's own class, not `zen`.
+`manual/18-browsers.md` and `manual/19-web-apps.md` document Zen Omarchy as the default, the native shortcuts, and the Chromium-only web app flags.
 
-The existing `zen-x-app` and `omarchy-zen-x-install` scripts in the personal `omarchy-config` repository are a working proof of this pattern for one app, including the custom window class and dock icon mapping. A generic helper belongs in the package and an Omarchy web-app integration should call it.
+### Native shortcuts and DRM
 
-### Browser parity notes
+- `share/omarchy-shortcuts.js` adds `Alt+Shift+L` Copy URL and `Alt+Shift+D` Download Video, and moves Zen's Library toggle to `Alt+Shift+B`.
+- Copy URL uses `nsIClipboardHelper` and calls `omarchy-notification-send`.
+- Download Video calls `omarchy-chromium-ytdlp-host --download` for the current http(s) page, so the progress OSD, download path, and notifications stay native.
+- `share/firefox-omarchy-prefs.js` sets the Widevine and EME prefs.
+- `bin/zen-omarchy` adds `/opt/WidevineCdm/firefox/gmp-widevinecdm/system-installed` to `MOZ_GMP_PATH` when it exists. The package lists `widevine` as an optional dependency.
 
-- Omarchy's Copy URL and Download Video extensions are Chromium-only. If Zen Omarchy becomes Omarchy's default browser, add native shortcuts and native messaging helpers or document their absence. Omarchy's Chromium native-messaging installers only write Chromium profile directories.
-- Test Widevine/DRM streaming. The `widevine` package registers a CDM for Chromium and Firefox; verify whether Zen Omarchy needs a `/opt/widevine` link or a policy change before it becomes the default.
-- `omarchy-launch-browser-prewarm` is Chromium-only. Keep Zen as a no-op there unless Zen gains a real background mode.
-- `omarchy-cmd-browser-handoff` is Chromium-only. Zen's own single-instance handoff is slower but correct; add a Zen path only if cold-launch latency matters.
-- Captive portal sign-in launches an isolated Chromium profile. That can stay Chromium-specific unless Omarchy wants one browser for every flow.
-- Update `manual/23-browsers.md` and its translations: Zen Omarchy gets live Omarchy theming and native compositor transparency, unlike upstream Zen.
-- Update `etc/skel/.config/mimeapps.list` or the first-run default browser setup if Zen Omarchy should be the default on new installs. Existing installs keep the standard `omarchy default browser zen` flow.
-- Add `replaces=('zen-browser-bin')` only with maintainer agreement, so existing upstream Zen installs migrate without a manual `pacman -R` or file conflict.
+### Tests
 
-## Suggested rollout
+Run these Omarchy checks after changes:
 
-1. Add the `zen-omarchy-bin` recipe to `omarchy-pkgs` using the output of `packaging/stage.sh`.
-2. Update `omarchy-install-browser`, `omarchy-remove-browser`, and the menu guards so `omarchy install browser zen` installs the fork.
-3. Add `omarchy-theme-set-zen` and the Hyprland module to the Omarchy defaults.
-4. Add generic Zen Taskbar Tab support to `omarchy-launch-webapp`.
-5. Update the manual and, if desired, make Zen Omarchy the default browser in the base package set.
+```bash
+bash test/shell.d/launch-browser-test.sh
+bash test/shell.d/default-apps-test.sh
+bash test/shell.d/browser-policy-dir-test.sh
+bash test/shell.d/menu-guards-test.sh
+bash test/shell.d/menu-test.sh
+bash test/shell.d/i18n-test.sh
+bash test/shell.d/provision-user-test.sh
+bash test/shell.d/theme-set-retint-order-test.sh
+bash test/shell.d/theme-set-budget-test.sh
+(cd cmd/omarchy-theme && go test ./...)
+```
+
+Run these package checks in `omarchy-pkgs`:
+
+```bash
+python3 tests/recipe-hygiene.py
+bash tests/pinned-sources.sh
+bash tests/package-metadata.sh
+bash tests/pkgname-unique.sh
+bash tests/pgp-keys-vendored.sh
+bin/release-owners --check
+```
+
+## Not a shell plugin
+
+Zen Omarchy is not an Omarchy shell plugin.
+
+Omarchy plugins are unsandboxed QML/JS components loaded into the Quickshell desktop process. They can add bar widgets, panels, overlays, menus, and services under `~/.config/omarchy/plugins`. They are user-level, cloned from git, and cannot install a browser runtime, provide `/usr/bin/zen-browser`, update a pacman package, or own `zen.desktop` and XDG browser handling. Putting the browser in a shell plugin would also tie browser theming to the shell process being alive.
+
+Use the pacman package in `omarchy-pkgs` plus core Omarchy integration. A small optional shell plugin could still add a Zen Omarchy bar widget or menu shortcut later, but it is not part of the shipping path.
+
+## Remaining upstream work
+
+- Push the `omarchy` branch and open a pull request in `omacom/omarchy`.
+- Push `pkgbuilds/zen-omarchy-bin` and open a pull request in `omacom/omarchy-pkgs`.
+- The package metadata watches `zen-browser/desktop`. When a new Zen release appears, the sync updates `pkgver` and both upstream checksums. A changed upstream runtime that breaks a patch anchor fails the build instead of shipping a partial patch.
+- Decide whether upstream `zen-browser-bin` stays in `omarchy-pkgs` for users who want stock Zen. Both packages conflict and provide `zen-browser`.
 
 ## Migrating a developer install
 
@@ -141,7 +156,7 @@ Machines that used `./install.sh` before the package can keep their tabs and pro
 
 ```bash
 rm -rf ~/.local/opt/zen-omarchy
-rm -f ~/.local/bin/zen-omarchy ~/.local/bin/zen-omarchy-theme
+rm -f ~/.local/bin/zen-omarchy ~/.local/bin/zen-omarchy-theme ~/.local/bin/zen-omarchy-webapp
 rm -f ~/.config/omarchy/hooks/theme-set.d/zen-omarchy-theme
 rm -f ~/.local/share/applications/zen.desktop
 ```

@@ -35,3 +35,11 @@ pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.adsFeed.enabled", false);
+
+// Widevine: use Omarchy's system-installed CDM, the same one Firefox uses.
+pref("media.gmp-widevinecdm.version", "4.10.2891.0");
+pref("media.gmp-widevinecdm.visible", true);
+pref("media.gmp-widevinecdm.enabled", true);
+pref("media.gmp-widevinecdm.autoupdate", false);
+pref("media.eme.enabled", true);
+pref("media.eme.encrypted-media-encryption-scheme.enabled", true);

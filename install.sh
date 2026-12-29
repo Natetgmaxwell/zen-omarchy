@@ -60,24 +60,33 @@ import sys
 path = sys.argv[1]
 s = open(path, encoding="utf-8").read()
 needle = '<script src="chrome://browser/content/global-scripts.js"></script>'
-tag = '\n  <script src="chrome://browser/content/omarchy-theme.js"></script>'
-if tag not in s:
+tags = [
+    '\n  <script src="chrome://browser/content/omarchy-theme.js"></script>',
+    '\n  <script src="chrome://browser/content/omarchy-shortcuts.js"></script>',
+]
+if any(tag not in s for tag in tags):
     if needle not in s:
         raise SystemExit("install.sh: browser.xhtml script anchor not found")
-    s = s.replace(needle, needle + tag, 1)
+    s = s.replace(needle, needle + "".join(tag for tag in tags if tag not in s), 1)
     open(path, "w", encoding="utf-8").write(s)
 PY
-cp "$REPO/share/omarchy-theme.js" \
-  "$tmp/chrome/browser/content/browser/omarchy-theme.js"
+cp "$REPO/share/omarchy-theme.js" "$REPO/share/omarchy-shortcuts.js" \
+  "$tmp/chrome/browser/content/browser/"
 ( cd "$tmp" && zip -q -r "$FORK/browser/omni.ja" \
     defaults/preferences/firefox.js \
     localization/en-US/branding/brand.ftl \
     chrome/browser/content/browser/browser.xhtml \
-    chrome/browser/content/browser/omarchy-theme.js )
+    chrome/browser/content/browser/omarchy-theme.js \
+    chrome/browser/content/browser/omarchy-shortcuts.js )
+
+# Let the -taskbar-tab handler see Taskbar Tabs that zen-omarchy-webapp adds
+# to the profile registry while the browser is already running.
+python3 "$REPO/packaging/patch-taskbar-tabs.py" "$FORK/omni.ja"
 
 say "Installing launcher, theme engine, templates and live theme watcher"
 install -Dm755 "$REPO/bin/zen-omarchy" "$HOME/.local/bin/zen-omarchy"
 install -Dm755 "$REPO/bin/zen-omarchy-theme" "$HOME/.local/bin/zen-omarchy-theme"
+install -Dm755 "$REPO/bin/zen-omarchy-webapp" "$HOME/.local/bin/zen-omarchy-webapp"
 install -Dm644 "$REPO/share/zen-userchrome.css.tpl" "$HOME/.config/omarchy/themed/zen-userchrome.css.tpl"
 install -Dm644 "$REPO/share/zen-usercontent.css.tpl" "$HOME/.config/omarchy/themed/zen-usercontent.css.tpl"
 # Live theme updates are built into browser.xhtml; the theme-set hook only

@@ -106,4 +106,13 @@ if [[ -z ${ZEN_OMARCHY_RUNTIME_BIN:-} ]]; then
 fi
 
 export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
+
+widevine_dir=/opt/WidevineCdm/firefox/gmp-widevinecdm/system-installed
+if [[ -d $widevine_dir ]]; then
+  case ":${MOZ_GMP_PATH:-}:" in
+    *":$widevine_dir:"*) ;;
+    *) export MOZ_GMP_PATH="${MOZ_GMP_PATH:+$MOZ_GMP_PATH:}$widevine_dir" ;;
+  esac
+fi
+
 exec "$runtime_bin" "$@"

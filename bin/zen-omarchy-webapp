@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""Launch an Omarchy web app as a Zen Omarchy Taskbar Tab."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import uuid
+from pathlib import Path
+
+SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+URL_IN_EXEC = re.compile(r"""https?://[^\s"';]+""")
+DESKTOP_ESCAPES = {
+    "\\s": " ",
+    "\\n": "\n",
+    "\\t": "\t",
+    "\\r": "\r",
+    "\\\\": "\\",
+}
+
+
+def normalize_url(raw):
+    url = raw.strip()
+    if not SCHEME.match(url):
+        url = "https://" + url
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+        raise ValueError("web app URL must be http or https")
+    return urllib.parse.urlunsplit(parsed)
+
+
+def chromium_window_class(url):
+    script = shutil.which("omarchy-webapp-window-class")
+    if script:
+        try:
+            output = subprocess.check_output(
+                [script, url], text=True, stderr=subprocess.DEVNULL, timeout=2
+            ).strip()
+            if output:
+                return output
+        except (OSError, subprocess.SubprocessError):
+            pass
+    parsed = urllib.parse.urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    path = parsed.path or "/"
+    return f"chrome-{host}_{path}-Default".replace("/", "_")
+
+
+def desktop_unescape(value):
+    out = []
+    i = 0
+    while i < len(value):
+        if value[i] == "\\" and i + 1 < len(value) and value[i : i + 2] in DESKTOP_ESCAPES:
+            out.append(DESKTOP_ESCAPES[value[i : i + 2]])
+            i += 2
+        else:
+            out.append(value[i])
+            i += 1
+    return "".join(out)
+
+
+def parse_desktop(path):
+    name = icon = startup_wm_class = None
+    execs = []
+    in_entry = False
+    try:
+        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            in_entry = line == "[Desktop Entry]"
+            continue
+        if not in_entry or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key == "Name" and name is None:
+            name = desktop_unescape(value).strip()
+        elif key == "Icon" and icon is None:
+            icon = desktop_unescape(value).strip()
+        elif key == "Exec":
+            execs.append(desktop_unescape(value))
+        elif key == "StartupWMClass" and startup_wm_class is None:
+            startup_wm_class = desktop_unescape(value).strip()
+    return {
+        "name": name,
+        "icon": icon,
+        "startup_wm_class": startup_wm_class,
+        "execs": execs,
+    }
+
+
+def desktop_dirs():
+    dirs = []
+    xdg_data = os.environ.get("XDG_DATA_HOME")
+    if xdg_data:
+        dirs.append(Path(xdg_data) / "applications")
+    dirs.append(Path.home() / ".local/share/applications")
+    omarchy_path = os.environ.get("OMARCHY_PATH")
+    if omarchy_path:
+        dirs.append(Path(omarchy_path) / "applications")
+    dirs.extend(
+        [
+            Path("/usr/share/omarchy/applications"),
+            Path("/usr/share/applications"),
+        ]
+    )
+    seen = set()
+    result = []
+    for directory in dirs:
+        key = str(directory)
+        if key not in seen and directory.is_dir():
+            seen.add(key)
+            result.append(directory)
+    return result
+
+
+def find_desktop_entry(url, class_name):
+    wanted = url.rstrip("/")
+    class_match = None
+    for directory in desktop_dirs():
+        try:
+            entries = sorted(directory.glob("*.desktop"))
+        except OSError:
+            continue
+        for path in entries:
+            entry = parse_desktop(path)
+            if not entry:
+                continue
+            if class_match is None and entry["startup_wm_class"] == class_name:
+                class_match = entry
+            for exec_line in entry["execs"]:
+                for match in URL_IN_EXEC.findall(exec_line):
+                    try:
+                        candidate = normalize_url(match).rstrip("/")
+                    except ValueError:
+                        continue
+                    if candidate == wanted:
+                        return entry
+    return class_match
+
+
+def icon_source(icon, name):
+    candidates = []
+    if icon:
+        icon_path = Path(icon).expanduser()
+        if icon_path.is_file():
+            return icon_path
+        icon_stem = icon_path.stem
+        icon_dirs = [Path.home() / ".local/share/icons", Path("/usr/share/icons")]
+        for root in icon_dirs:
+            for size in ("256x256", "128x128", "64x64", "48x48", "32x32", "512x512"):
+                candidates.append(root / "hicolor" / size / "apps" / f"{icon_stem}.png")
+            candidates.append(root / f"{icon_stem}.png")
+        candidates.append(Path("/usr/share/pixmaps") / f"{icon_stem}.png")
+    if name:
+        for root in (Path.home() / ".local/share/icons/hicolor", Path("/usr/share/icons/hicolor")):
+            for size in ("256x256", "128x128", "64x64"):
+                candidates.append(root / size / "apps" / f"{name}.png")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def zen_profiles():
+    default = os.environ.get("ZEN_PROFILE_DIR")
+    if default:
+        path = Path(default).expanduser()
+        return [path] if path.is_dir() else []
+    config_home = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    zen_root = Path(config_home) / "zen"
+    if not zen_root.is_dir():
+        return []
+    return [
+        path
+        for path in sorted(zen_root.iterdir())
+        if path.is_dir() and (path / "prefs.js").exists()
+    ]
+
+
+def write_json_atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".taskbartabs.", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2)
+            handle.write("\n")
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+
+
+def register_in_profile(profile, app_id, url, name, class_name, icon):
+    registry_path = profile / "taskbartabs" / "taskbartabs.json"
+    data = {}
+    if registry_path.exists():
+        try:
+            loaded = json.loads(registry_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except (OSError, ValueError):
+            data = {}
+    data.setdefault("version", 1)
+    tabs = data.get("taskbarTabs")
+    if not isinstance(tabs, list):
+        tabs = []
+        data["taskbarTabs"] = tabs
+    hostname = urllib.parse.urlsplit(url).hostname or ""
+    entry = {
+        "id": app_id,
+        "scopes": [{"hostname": hostname}],
+        "userContextId": 0,
+        "startUrl": url,
+        "name": name,
+        "shortcutRelativePath": class_name + ".desktop",
+    }
+    for index, tab in enumerate(tabs):
+        if isinstance(tab, dict) and tab.get("id") == app_id:
+            tabs[index] = entry
+            break
+    else:
+        tabs.append(entry)
+    write_json_atomic(registry_path, data)
+    if icon:
+        icons = profile / "taskbartabs" / "icons"
+        icons.mkdir(parents=True, exist_ok=True)
+        target = icons / f"{app_id}.png"
+        try:
+            shutil.copyfile(icon, target)
+        except OSError:
+            pass
+
+
+def is_zen_client(client):
+    pid = client.get("pid")
+    if not isinstance(pid, int):
+        return True
+    try:
+        executable = os.path.realpath(f"/proc/{pid}/exe")
+    except OSError:
+        return False
+    name = Path(executable).name
+    return name in ("zen-bin", "zen") or "zen-omarchy" in executable
+
+
+def focus_existing(class_name):
+    if not shutil.which("hyprctl"):
+        return False
+    try:
+        raw = subprocess.check_output(
+            ["hyprctl", "clients", "-j"], text=True, stderr=subprocess.DEVNULL, timeout=1
+        )
+        clients = json.loads(raw)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    wanted = class_name.lower()
+    matches = []
+    for client in clients:
+        if not isinstance(client, dict):
+            continue
+        classes = (
+            str(client.get("class") or "").lower(),
+            str(client.get("initialClass") or "").lower(),
+        )
+        if wanted in classes and client.get("address") and is_zen_client(client):
+            matches.append(client)
+    if not matches:
+        return False
+    matches.sort(key=lambda client: client.get("focusHistoryID", 1 << 30))
+    address = matches[0]["address"]
+    for command in (
+        ["hyprctl", "dispatch", f'hl.dsp.focus({{ window = "address:{address}" }})'],
+        ["hyprctl", "dispatch", "focuswindow", f"address:{address}"],
+    ):
+        try:
+            if subprocess.run(
+                command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2
+            ).returncode == 0:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False
+
+
+def zen_launcher():
+    candidates = [
+        os.environ.get("ZEN_OMARCHY_BIN"),
+        "/usr/bin/zen-omarchy",
+        str(Path.home() / ".local/bin/zen-omarchy"),
+        shutil.which("zen-omarchy"),
+    ]
+    for candidate in candidates:
+        if candidate and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print("Usage: zen-omarchy-webapp <url> [browser-arguments...]", file=sys.stderr)
+        return 1 if len(sys.argv) < 2 else 0
+    try:
+        url = normalize_url(sys.argv[1])
+    except ValueError as error:
+        print(f"zen-omarchy-webapp: {error}", file=sys.stderr)
+        return 1
+
+    class_name = chromium_window_class(url)
+    if focus_existing(class_name):
+        return 0
+
+    entry = find_desktop_entry(url, class_name)
+    hostname = (urllib.parse.urlsplit(url).hostname or "").lower()
+    fallback_name = hostname[4:] if hostname.startswith("www.") else hostname
+    name = (entry and entry.get("name")) or fallback_name or "Web App"
+    icon = icon_source(entry.get("icon") if entry else None, name)
+    app_id = str(uuid.uuid5(uuid.NAMESPACE_URL, url))
+
+    profiles = zen_profiles()
+    registered = False
+    for profile in profiles:
+        try:
+            register_in_profile(profile, app_id, url, name, class_name, icon)
+            registered = True
+        except OSError:
+            continue
+
+    zen = zen_launcher()
+    if not zen:
+        print("zen-omarchy-webapp: zen-omarchy launcher not found", file=sys.stderr)
+        return 1
+
+    if registered:
+        args = [zen, "-taskbar-tab", app_id, "-new-window", url, "-container", "0"]
+    else:
+        args = [zen, "-new-window", url]
+    subprocess.Popen(
+        args,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

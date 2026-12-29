@@ -11,30 +11,36 @@ mkdir -p "$OUT/.omarchy"
 
 install -m755 "$REPO/bin/zen-omarchy" "$OUT/zen-omarchy"
 install -m755 "$REPO/bin/zen-omarchy-theme" "$OUT/zen-omarchy-theme"
+install -m755 "$REPO/bin/zen-omarchy-webapp" "$OUT/zen-omarchy-webapp"
 install -m644 "$REPO/share/zen-omarchy.lua" "$OUT/zen-omarchy.lua"
 install -m644 "$REPO/share/zen-userchrome.css.tpl" "$OUT/zen-userchrome.css.tpl"
 install -m644 "$REPO/share/zen-usercontent.css.tpl" "$OUT/zen-usercontent.css.tpl"
 install -m644 "$REPO/share/omarchy-theme.js" "$OUT/omarchy-theme.js"
+install -m644 "$REPO/share/omarchy-shortcuts.js" "$OUT/omarchy-shortcuts.js"
 install -m644 "$REPO/share/firefox-omarchy-prefs.js" "$OUT/firefox-omarchy-prefs.js"
 install -m644 "$REPO/share/brand.ftl" "$OUT/brand.ftl"
 install -m644 "$REPO/share/zen.desktop.in" "$OUT/zen.desktop.in"
 install -m644 "$REPO/share/zen-omarchy.svg" "$OUT/zen-omarchy.svg"
 install -m644 "$REPO/packaging/policies.json" "$OUT/policies.json"
 install -m755 "$REPO/packaging/patch-runtime.sh" "$OUT/patch-runtime.sh"
+install -m755 "$REPO/packaging/patch-taskbar-tabs.py" "$OUT/patch-taskbar-tabs.py"
 
 files=(
   zen-omarchy
   zen-omarchy-theme
+  zen-omarchy-webapp
   zen-omarchy.lua
   zen-userchrome.css.tpl
   zen-usercontent.css.tpl
   omarchy-theme.js
+  omarchy-shortcuts.js
   firefox-omarchy-prefs.js
   brand.ftl
   zen.desktop.in
   zen-omarchy.svg
   policies.json
   patch-runtime.sh
+  patch-taskbar-tabs.py
 )
 sums=""
 for file in "${files[@]}"; do
@@ -48,6 +54,8 @@ sed "s|@LOCAL_SUMS@|$sums|" "$REPO/packaging/PKGBUILD.in" > "$OUT/PKGBUILD"
 cat > "$OUT/.omarchy/package.json" <<'JSON'
 {
   "source": "local",
+  "auto_merge": true,
+  "release_ring": "fast",
   "upstream": {
     "watch": {
       "github": "zen-browser/desktop",
