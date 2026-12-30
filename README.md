@@ -6,7 +6,9 @@ Zen Omarchy is a keyboard-first fork of [Zen Browser](https://zen-browser.app) f
 
 It wears the theme you already use. Change the Omarchy theme and every open Zen Omarchy window changes with it. Not on the next launch. Not after you hunt for a matching browser theme. Now.
 
-![Zen Omarchy with the MDN CSS page open](docs/main.png)
+![Zen Omarchy switching live between Tokyo Night, Gruvbox, and Catppuccin Latte](docs/theme-switcher.gif)
+
+*One open window, three Omarchy themes: Tokyo Night → Gruvbox → Catppuccin Latte. No restart.*
 
 ## Install in one command
 
@@ -32,6 +34,10 @@ Most browsers let you choose a theme. Zen Omarchy reads the theme your desktop i
 
 It reads the active Omarchy palette, the merged Omarchy shell tokens from `shell.toml`, and Hyprland's live corner radius and gaps. It turns them into the browser's own styles. There is no Zen color palette to keep in sync. There is no browser theme to install after every desktop change.
 
+![Theme pipeline from Omarchy colors, shell tokens, and Hyprland geometry to every open Zen Omarchy window](docs/theme-flow.svg)
+
+*The renderer merges theme colors, shell tokens, and Hyprland geometry into CSS. A watcher inside the browser applies it live.*
+
 Run `omarchy theme set`. Every open Zen Omarchy window changes at once. The sidebar takes your Omarchy bar surface. Panels take your popup tokens. Menus take your menu tokens. The command palette takes your launcher tokens. Controls take your normal, hover, focus, selected, and pressed states. The new tab page takes your palette and your Omarchy wordmark.
 
 | Change this in Omarchy | Watch this change in Zen Omarchy |
@@ -45,7 +51,19 @@ Run `omarchy theme set`. Every open Zen Omarchy window changes at once. The side
 
 The browser does not use Zen's own acrylic or transparent CSS layers. Hyprland handles window transparency and blur. That keeps Omarchy's **Appearance → Windows → Window Opacity** modes correct: **Opaque** makes Zen Omarchy solid, and **Glassy** makes it fully glassy.
 
+### Pick a palette. Keep the layout.
+
+| Tokyo Night | Gruvbox | Catppuccin Latte |
+| --- | --- | --- |
+| [![Zen Omarchy new tab with Tokyo Night](docs/theme-tokyo-night.png)](docs/theme-tokyo-night.png) | [![Zen Omarchy new tab with Gruvbox](docs/theme-gruvbox.png)](docs/theme-gruvbox.png) | [![Zen Omarchy new tab with Catppuccin Latte](docs/theme-catppuccin-latte.png)](docs/theme-catppuccin-latte.png) |
+
+*Same browser, same layout, three Omarchy themes. Select an image to open it at full size.*
+
 ## What Zen Omarchy adds to Zen
+
+![Zen Omarchy with the MDN CSS page open](docs/main.png)
+
+*Pinned tabs, the framed page, and the Omarchy sidebar on the MDN CSS page.*
 
 - **Command palette.** Press `Ctrl+L` or click the address bar. The palette opens in the center of the window. The page and sidebar dim behind it.
 - **Keyboard first.** There is no New Tab button. Press `Ctrl+T`. The footer shows a small `CTRL T` hint.
@@ -63,9 +81,11 @@ The browser does not use Zen's own acrylic or transparent CSS layers. Hyprland h
 - **No page changes.** Zen Omarchy styles the browser only. Web pages keep their own colors, fonts, and layout.
 - **No profile setup.** The fork loads its controls and new tab styles as agent sheets inside the browser. It does not edit `userChrome.css`, `userContent.css`, or profile settings.
 
-| New tab page | Library rail |
+| Command palette | Library rail |
 | --- | --- |
-| ![New tab page with the Omarchy wordmark](docs/newtab.png) | ![Library rail with grouped history rows](docs/library.png) |
+| [![Command palette floating over the MDN CSS page](docs/palette.png)](docs/palette.png) | [![Library rail with grouped history rows](docs/library.png)](docs/library.png) |
+
+*The command palette uses the Omarchy launcher tokens. The Library rail keeps spaces and history compact.*
 
 ## Requirements
 

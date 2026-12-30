@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">How Zen Omarchy follows the Omarchy theme live</title>
+  <desc id="desc">Omarchy theme colors, shell tokens, and Hyprland rounding and gaps feed zen-omarchy-theme, which renders CSS. A live watcher loads that CSS into every open Zen Omarchy window without a restart.</desc>
+  <defs>
+    <style>
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .eyebrow { font-size: 16px; font-weight: 700; letter-spacing: 3px; fill: #e08a2e; }
+      .title { font-size: 34px; font-weight: 700; letter-spacing: 1px; fill: #f0ddba; }
+      .sub { font-size: 18px; fill: #a98d6d; }
+      .card-label { font-size: 13px; font-weight: 700; letter-spacing: 2px; fill: #e08a2e; }
+      .card-title { font-size: 22px; font-weight: 700; fill: #f0ddba; }
+      .card-copy { font-size: 13px; fill: #c5a986; }
+      .step-title { font-size: 22px; font-weight: 700; fill: #f0ddba; }
+      .step-copy { font-size: 15px; fill: #c5a986; }
+      .badge { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; fill: #120d0a; }
+      .arrow { stroke: #e08a2e; stroke-width: 2; fill: none; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#e08a2e"/>
+    </marker>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#7a5638" opacity="0.22"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="620" rx="22" fill="#120d0a"/>
+  <rect width="1200" height="620" rx="22" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1198" height="618" rx="21" fill="none" stroke="#7a5638" stroke-opacity="0.55"/>
+
+  <text x="56" y="60" class="mono eyebrow">LIVE THEME PIPELINE</text>
+  <text x="56" y="102" class="mono title">ONE THEME. EVERY SURFACE.</text>
+  <text x="56" y="132" class="mono sub">Zen Omarchy reads the same theme, shell, and compositor settings as Omarchy.</text>
+
+  <!-- Sources -->
+  <g>
+    <rect x="56" y="168" width="336" height="126" rx="12" fill="#1a1410" stroke="#7a5638"/>
+    <text x="80" y="198" class="mono card-label">OMARCHY THEME</text>
+    <text x="80" y="228" class="mono card-title">colors.toml</text>
+    <text x="80" y="255" class="mono card-copy">palette · accent · borders</text>
+    <text x="80" y="277" class="mono card-copy">background · foreground</text>
+  </g>
+  <g>
+    <rect x="432" y="168" width="336" height="126" rx="12" fill="#1a1410" stroke="#7a5638"/>
+    <text x="456" y="198" class="mono card-label">OMARCHY SHELL</text>
+    <text x="456" y="228" class="mono card-title">shell.toml</text>
+    <text x="456" y="255" class="mono card-copy">[bar] · [controls] · [menu]</text>
+    <text x="456" y="277" class="mono card-copy">[launcher] · [popups] · type scale</text>
+  </g>
+  <g>
+    <rect x="808" y="168" width="336" height="126" rx="12" fill="#1a1410" stroke="#7a5638"/>
+    <text x="832" y="198" class="mono card-label">HYPRLAND</text>
+    <text x="832" y="228" class="mono card-title">Live geometry</text>
+    <text x="832" y="255" class="mono card-copy">decoration:rounding</text>
+    <text x="832" y="277" class="mono card-copy">general:gaps_out · window opacity</text>
+  </g>
+
+  <!-- Converging arrows -->
+  <path d="M 224 294 V 322 Q 224 340 242 340 H 580" class="arrow"/>
+  <path d="M 600 294 V 340" class="arrow"/>
+  <path d="M 976 294 V 322 Q 976 340 958 340 H 620" class="arrow"/>
+  <path d="M 600 340 V 366" class="arrow" marker-end="url(#arrow)"/>
+
+  <!-- Renderer -->
+  <rect x="150" y="372" width="900" height="92" rx="12" fill="#1a1410" stroke="#e08a2e" stroke-opacity="0.72"/>
+  <text x="180" y="402" class="mono step-title">zen-omarchy-theme</text>
+  <text x="180" y="426" class="mono step-copy">Renders chrome and new tab CSS from the active palette, shell tokens,</text>
+  <text x="180" y="447" class="mono step-copy">and live Hyprland geometry.</text>
+  <rect x="892" y="390" width="130" height="30" rx="15" fill="#e08a2e"/>
+  <text x="957" y="410" text-anchor="middle" class="mono badge">LIVE</text>
+
+  <!-- Arrow to browser -->
+  <path d="M 600 464 V 496" class="arrow" marker-end="url(#arrow)"/>
+
+  <!-- Windows -->
+  <rect x="56" y="506" width="1088" height="76" rx="12" fill="#1a1410" stroke="#7a5638"/>
+  <circle cx="90" cy="544" r="7" fill="#3c8f95"/>
+  <text x="112" y="540" class="mono step-title">Every open Zen Omarchy window</text>
+  <text x="112" y="564" class="mono step-copy">The in-browser watcher swaps styles in place. No restart. No profile edits.</text>
+
+  <rect x="946" y="524" width="172" height="30" rx="15" fill="none" stroke="#3c8f95"/>
+  <text x="1032" y="544" text-anchor="middle" class="mono" font-size="13" font-weight="700" letter-spacing="1.5" fill="#3c8f95">UPDATES IN PLACE</text>
+</svg>
