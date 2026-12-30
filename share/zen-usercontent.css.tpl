@@ -127,7 +127,8 @@
 
 /* ==========================================================================
    Browser-owned surfaces — Preferences, downloads, history, add-ons, PDF,
-   reader mode, error pages, dialogs, print settings and DevTools.
+   reader mode, error pages, dialogs, print settings, and DevTools in builds
+   that ship the DevTools UI.
    These are internal Gecko documents, not web pages: every rule is scoped to
    a Mozilla URI so ordinary sites never see Omarchy styles.
    ========================================================================== */
@@ -835,7 +836,8 @@
 }
 
 /* --------------------------------------------------------------------------
-   DevTools — all tools share the Omarchy palette through DevTools tokens
+   DevTools — for builds that include the separate DevTools UI; all tools
+   share the Omarchy palette through DevTools tokens
    -------------------------------------------------------------------------- */
 @-moz-document url-prefix("chrome://devtools/"), url-prefix("resource://devtools/"), url-prefix("about:debugging") {
   :root {

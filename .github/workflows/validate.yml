@@ -22,10 +22,11 @@ jobs:
           python3 -m py_compile bin/zen-omarchy-theme bin/zen-omarchy-webapp packaging/patch-command-palette.py packaging/patch-taskbar-tabs.py
       - name: Check browser scripts
         run: |
-          node --check share/omarchy-theme.js
-          node --check share/omarchy-shortcuts.js
-          node --check share/omarchy-first-run.js
-          node --check share/omarchy-widevine.js
+          for file in share/*.js share/*.sys.mjs; do
+            node --check "$file"
+          done
+      - name: Run smoke tests
+        run: python3 tests/smoke.py
       - name: Stage package recipe
         run: |
           packaging/stage.sh /tmp/zen-omarchy-bin

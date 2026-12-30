@@ -32,6 +32,20 @@ UPDATE=0
 for arg in "$@"; do
   case $arg in
     --update|update) UPDATE=1 ;;
+    -h|--help)
+      cat <<'EOF'
+Usage: install.sh [--update]
+
+Builds Zen Omarchy in ~/.local/opt/zen-omarchy and installs its launchers,
+theme hook, Hyprland module, and desktop entry. --update keeps profiles and
+tabs and swaps the new runtime in only after a successful build.
+EOF
+      exit 0
+      ;;
+    *)
+      echo "install.sh: unknown option: $arg" >&2
+      exit 2
+      ;;
   esac
 done
 
@@ -54,7 +68,8 @@ fi
 # A running browser keeps its executable mapped and may still spawn child
 # processes from the runtime directory. Replace it only after every Zen Omarchy
 # window is closed so profiles and tabs stay intact.
-if pgrep -u "$USER" -f -- "$FORK/zen-bin" >/dev/null 2>&1; then
+current_user="$(id -un)"
+if pgrep -u "$current_user" -f -- "$FORK/zen-bin" >/dev/null 2>&1; then
   echo "Zen Omarchy is running from $FORK." >&2
   echo "Close its windows, then run the update again. Profiles and tabs are kept." >&2
   exit 1
@@ -150,8 +165,13 @@ say "Installing icon and desktop entry (keeps zen.desktop id for external links)
 install -Dm644 "$REPO/share/zen-omarchy.svg" \
   "$HOME/.local/share/icons/hicolor/scalable/apps/zen-omarchy.svg"
 exec_path="$HOME/.local/bin/zen-omarchy"
-sed "s|@EXEC@|$exec_path|g" "$REPO/share/zen.desktop.in" \
-  > "$tmp/zen.desktop"
+python3 - "$REPO/share/zen.desktop.in" "$tmp/zen.desktop" "$exec_path" <<'DESKTOP'
+import sys
+
+source, target, exec_path = sys.argv[1:4]
+text = open(source, encoding="utf-8").read()
+open(target, "w", encoding="utf-8").write(text.replace("@EXEC@", exec_path))
+DESKTOP
 install -Dm644 "$tmp/zen.desktop" "$HOME/.local/share/applications/zen.desktop"
 command -v update-desktop-database >/dev/null && \
   update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true

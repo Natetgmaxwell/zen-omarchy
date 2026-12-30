@@ -125,7 +125,7 @@
     }
     const outPath = tempResultPath();
     const script =
-      'exe="$1"; out="$2"; shift 2; "$exe" "$@" > "$out" 2>&1';
+      'exe="$1"; out="$2"; shift 2; timeout 90 "$exe" "$@" > "$out" 2>&1';
     let proc;
     try {
       proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
@@ -195,6 +195,7 @@
       proc.runAsync(processArgs, processArgs.length, observer, false);
     } catch (e) {
       procs.delete(proc);
+      IOUtils.remove(outPath, { ignoreAbsent: true }).catch(() => {});
       callback({ ok: false, error: String(e) });
     }
   }
@@ -268,8 +269,6 @@
     popupSet.appendChild(panel);
     return panel;
   }
-
-  let managerContext = null;
 
   function openWebAppManager(initialStatus = null) {
     const panel = ensureManagerPanel();
@@ -396,7 +395,7 @@
                     runWebapp(["remove", app.url, "--json"], result => {
                       if (result && result.ok) {
                         setStatus(`Removed ${app.name || app.url}.`);
-                        refreshApps(true);
+                        refreshApps();
                       } else {
                         setStatus(
                           (result && result.error) || "Could not remove web app.",
@@ -417,23 +416,22 @@
       }
     };
 
-    const refreshApps = keepStatus => {
-      if (!keepStatus) {
-        // Keep the current status text; just reload the list.
-      }
+    const refreshApps = () => {
       runWebapp(["list", "--json"], result => {
         if (result && result.ok && Array.isArray(result.apps)) {
           renderApps(result.apps);
-        } else if (!status.textContent) {
-          setStatus((result && result.error) || "Could not list web apps.", true);
-          renderApps([]);
-        } else {
-          renderApps([]);
+          return;
         }
+        if (!status.textContent) {
+          setStatus(
+            (result && result.error) || "Could not list web apps.",
+            true
+          );
+        }
+        renderApps([]);
       });
     };
-    managerContext = { refreshApps, setStatus };
-    refreshApps(true);
+    refreshApps();
 
     panel.hidden = false;
     try {

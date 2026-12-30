@@ -57,7 +57,7 @@ The package build patches the runtime in these places:
 - `packaging/patch-command-palette.py` adds **Install as Omarchy Web App** and **Manage Omarchy Web Apps** to Zen's command palette.
 - `packaging/patch-taskbar-tabs.py` lets the `-taskbar-tab` command line handler reload the profile's `taskbartabs.json` before it creates a random-ID duplicate. This lets `zen-omarchy-webapp` register a web app while Zen is already running.
 - `packaging/policies.json` sets `EnableTrackingProtection` with `Locked: false`. Firefox's Standard content-blocking category otherwise resets `privacy.trackingprotection.enabled` and `privacy.trackingprotection.pbmode.enabled` to false. The policy keeps tracking protection on while leaving user control.
-- The package declares `makedepends=('python' 'unzip' 'zip')` because package-time patching uses those tools.
+- The package declares `makedepends=('python' 'unzip' 'zip')` because package-time patching uses those tools. `librsvg` is an optional dependency for rasterizing downloaded SVG web app icons into Taskbar Tab PNGs (ImageMagick also works when present).
 - Patch anchors fail loudly if an upstream Zen change removes them.
 
 ## Omarchy core integration
@@ -101,12 +101,12 @@ Existing installs keep their current default browser. Switch them with `omarchy 
 
 `bin/zen-omarchy-webapp` in this repository and `/usr/bin/zen-omarchy-webapp` in the package:
 
-- Validate that the URL is http or https.
+- Validate that the URL is http or https. Routing matches host and non-default port across http and https, so `localhost:3000` never captures `localhost:8080`.
 - Provide `install`, `remove`, `list`, `route`, and `launch` subcommands, plus JSON output for the in-browser manager. A bare URL still works as a launcher.
 - Find the app name and icon from a desktop entry. They match the URL in `Exec=` first, or `StartupWMClass=` for bundled apps such as HEY, Zoom, Game Vibes, and Theme Studio.
 - For browser installs, read the page title, description, web app manifest, and icons. Save the best PNG or SVG icon when available; otherwise use a clean letter icon. Write the icon under `$XDG_DATA_HOME/icons/hicolor/.../apps/`.
 - Create a user desktop entry under `$XDG_DATA_HOME/applications/` with `Exec=omarchy-launch-webapp "<url>"` and the Chromium window class from `omarchy-webapp-window-class` (`chrome-<host>_<path>-Default`).
-- Register the app in every Zen profile with the same Taskbar Tab entry and copied icon, focus an existing Hyprland window with that class, or launch `zen-omarchy -taskbar-tab <id> -new-window <url> -container 0`.
+- Register the app in every Zen profile with the same Taskbar Tab entry. Taskbar Tabs expect PNG icons, so SVG icons are rasterized with `rsvg-convert` (or ImageMagick) when available; otherwise Zen uses its default icon. Then focus an existing Hyprland window with that class, or launch `zen-omarchy -taskbar-tab <id> -new-window <url> -container 0`.
 - Send Omarchy notifications for **Web app installed** and **Web app removed**.
 - List user-installed apps as removable and system web app entries as read-only.
 - Reload the Taskbar Tab registry in the running browser through the runtime patch so a new app opens with its own ID and class instead of creating a random duplicate.
@@ -171,6 +171,12 @@ bash test/shell.d/theme-set-budget-test.sh
 (cd cmd/omarchy-theme && go test ./...)
 (cd cmd/omarchy-computer && go test ./...)
 (cd cmd/omarchy-agents && go test ./...)
+```
+
+Run the fork's offline smoke tests:
+
+```bash
+python3 tests/smoke.py
 ```
 
 Run these package checks in `omarchy-pkgs`:

@@ -94,7 +94,8 @@ if [[ -z ${ZEN_OMARCHY_RUNTIME_BIN:-} ]]; then
     old_marker=""
     [[ -f $marker_file ]] && old_marker=$(<"$marker_file")
     if [[ -n $build_marker && $old_marker != "$build_marker" ]]; then
-      if ! pgrep -u "$USER" -f -- "$runtime_dir/zen-bin" >/dev/null 2>&1; then
+      current_user="$(id -un)"
+      if ! pgrep -u "$current_user" -f -- "$runtime_dir/zen-bin" >/dev/null 2>&1; then
         shopt -s nullglob
         for cache in "$HOME"/.config/zen/*/startupCache; do
           [[ -d $cache ]] && rm -rf -- "$cache"
