@@ -28,7 +28,7 @@
     --om-mark-h: calc(var(--om-space-huge) * 4 - var(--om-space-xxs)) !important;
     --om-mark-top: 40% !important;
     --om-cue-top: calc(var(--om-mark-top) + var(--om-space-huge) * 2 + var(--om-space-lg)) !important;
-    --om-keys-top: calc(var(--om-cue-top) + var(--om-space-huge) + var(--om-space-xxxl) + var(--om-space-sm)) !important;
+    --om-keys-top: calc(var(--om-cue-top) + var(--om-space-huge) * 3 + var(--om-space-xxxl) + var(--om-space-sm)) !important;
   }
   html, body {
     background: var(--om-bg) !important;
