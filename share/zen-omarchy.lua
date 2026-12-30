@@ -121,6 +121,35 @@ if valid(alpha) then
   opacity = value .. " " .. value
 end
 
+
+-- Zen dialogs and Picture-in-Picture. Omarchy's generic PiP rule already covers
+-- the English and localized overlay titles; these explicit browser-class rules
+-- keep Zen modal dialogs floating and PiP pinned/sized even when the class
+-- matcher changes for Chromium web apps.
+if o and o.window then
+  o.window({
+    class = "^(zen|zen-bin)$",
+    title = "^(Print|Page Setup|Save As|Open File|Alert|Confirm|Prompt|Download|Full-Screen Warning)$",
+  }, {
+    float = true,
+    center = true,
+    size = { 875, 600 },
+    tag = "+floating-window",
+  })
+  o.window({
+    class = "^(zen|zen-bin)$",
+    title = "^(Picture.?in.?[Pp]icture)$",
+  }, {
+    float = true,
+    pin = true,
+    size = { 600, 338 },
+    keep_aspect_ratio = true,
+    border_size = 0,
+    move = { "(monitor_w-window_w-40)", "(monitor_h*0.04)" },
+    tag = "+pip",
+  })
+end
+
 -- Main Zen Omarchy windows end in "— Zen Omarchy"; taskbar-tab web apps end in
 -- "in Zen Omarchy" and use their site's own Wayland class. Hyprland matches the
 -- whole title, so lead with .* to cover both.

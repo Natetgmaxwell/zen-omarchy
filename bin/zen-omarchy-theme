@@ -23,6 +23,7 @@ template_dirs = (
 colors_path = os.path.join(state, "colors.toml")
 theme_shell_path = os.path.join(state, "shell.toml")
 user_shell_path = os.path.join(home, ".config/omarchy/shell.toml")
+fontconfig_path = os.path.join(home, ".config/fontconfig/fonts.conf")
 lock_path = os.path.join(home, ".cache/zen-omarchy-theme.lock")
 names = ("zen-userchrome", "zen-usercontent")
 
@@ -55,6 +56,7 @@ def up_to_date(out, name):
         colors_path,
         theme_shell_path,
         user_shell_path,
+        fontconfig_path,
     ]
     return os.path.exists(out) and mtime(out) >= max(mtime(path) for path in inputs)
 
@@ -855,8 +857,32 @@ accent_color = parse_color(PALETTE["accent"])
 background_color = parse_color(PALETTE["background"])
 foreground_color = parse_color(PALETTE["foreground"])
 
+
+def css_font_family():
+    """Use the active Omarchy terminal/shell monospace family, not a generic alias."""
+    candidates = []
+    omarchy_bin = os.path.join(omarchy_path, "bin/omarchy-font-current")
+    if os.path.exists(omarchy_bin):
+        candidates.append([omarchy_bin])
+    candidates.append(["fc-match", "monospace", "-f", "%{family}\n"])
+    for command in candidates:
+        try:
+            raw = subprocess.check_output(command, text=True, stderr=subprocess.DEVNULL, timeout=2)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        family = str(raw or "").splitlines()[0].split(",")[0].strip() if str(raw or "").strip() else ""
+        family = family.strip("\"'")
+        if family and len(family) <= 120 and not any(ch in family for ch in "\r\n{};<>"):
+            escaped = family.replace("\\", "\\\\").replace('"', '\\"')
+            return f'"{escaped}", monospace'
+    return "monospace"
+
+
+font_family = css_font_family()
+
 tokens = dict(colors)
 tokens.update({
+    "om_font_family": font_family,
     "om_radius": px(radius),
     "om_radius_small": px(radius_small),
     "om_gaps_out": px(gaps_out),

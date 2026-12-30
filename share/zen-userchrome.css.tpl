@@ -17,7 +17,7 @@
   --om-selection:    {{ om_selection_bg }} !important;
   --om-selection-fg: {{ om_control_selected_color }} !important;
   /* Omarchy UI is monospace: bar, launcher, menus, controls. */
-  --om-font-ui:   monospace !important;
+  --om-font-ui:   {{ om_font_family }} !important;
   /* Corner radius and gaps follow Hyprland decoration:rounding and
      general:gaps_out live, the same values the Omarchy shell reads. */
   --om-radius:       {{ om_radius }} !important;
@@ -1730,4 +1730,383 @@ findbar checkbox, findbar label { color: var(--om-fg) !important; font-size: var
 }
 :root[taskbartab] .browserSidebarContainer:not(.zen-glance-overlay) {
   outline: none !important;
+}
+
+/* 18. Omarchy web-app manager and fresh-profile first-run page */
+#zen-omarchy-manager-panel::part(content) {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.omarchy-panel-root {
+  width: 620px !important;
+  max-width: min(620px, 88vw) !important;
+  max-height: min(72vh, 720px) !important;
+  overflow: auto !important;
+  padding: var(--om-panel-padding) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--om-panel-gap) !important;
+  background-color: var(--om-popups-bg) !important;
+  color: var(--om-popups-text) !important;
+  font-family: var(--om-font-ui) !important;
+  font-size: var(--om-font-body) !important;
+}
+.omarchy-panel-header {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: var(--om-space-md) !important;
+}
+.omarchy-kicker,
+.omarchy-card-label,
+.zen-omarchy-first-run-kicker,
+.zen-omarchy-first-run-section-label {
+  color: var(--om-accent) !important;
+  font-size: var(--om-font-caption) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+.omarchy-panel-title {
+  margin: var(--om-space-xxs) 0 var(--om-space-xs) !important;
+  color: var(--om-fg-bright) !important;
+  font-size: var(--om-font-title) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+.omarchy-panel-subtitle {
+  margin: 0 !important;
+  color: var(--om-fg-muted) !important;
+  font-size: var(--om-font-body-small) !important;
+  line-height: 1.45 !important;
+  max-width: 46ch !important;
+}
+.omarchy-card {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--om-space-sm) !important;
+  padding: var(--om-space-md) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: var(--om-line-soft) !important;
+  border-radius: var(--om-radius) !important;
+  background-color: var(--om-control-normal-bg) !important;
+}
+.omarchy-current-url {
+  color: var(--om-fg) !important;
+  font-size: var(--om-font-body-small) !important;
+  line-height: 1.4 !important;
+  word-break: break-all !important;
+  user-select: text !important;
+}
+.omarchy-button-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: var(--om-space-sm) !important;
+}
+.omarchy-button {
+  appearance: none !important;
+  min-height: var(--om-control-height) !important;
+  padding: var(--om-control-padding-y) var(--om-control-padding-x) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: var(--om-control-normal-border) !important;
+  border-radius: var(--om-radius) !important;
+  background-color: var(--om-control-normal-bg) !important;
+  color: var(--om-control-normal-color) !important;
+  font-family: var(--om-font-ui) !important;
+  font-size: var(--om-font-body-small) !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition: background-color var(--om-ease), border-color var(--om-ease), color var(--om-ease) !important;
+}
+.omarchy-button:hover:not([disabled]),
+.omarchy-button:focus-visible {
+  background-color: var(--om-control-hover-bg) !important;
+  border-color: var(--om-control-hover-border) !important;
+  color: var(--om-control-hover-color) !important;
+  outline: none !important;
+}
+.omarchy-button:focus-visible {
+  box-shadow: 0 0 0 var(--om-space-xxs) var(--om-accent-soft) !important;
+}
+.omarchy-button[disabled] {
+  opacity: 0.5 !important;
+  cursor: default !important;
+}
+.omarchy-button-primary {
+  background-color: var(--om-control-selected-bg) !important;
+  border-color: var(--om-control-selected-border) !important;
+  color: var(--om-control-selected-color) !important;
+}
+.omarchy-button-primary:hover:not([disabled]) {
+  background-color: var(--om-control-hover-bg) !important;
+  border-color: var(--om-accent) !important;
+  color: var(--om-fg-bright) !important;
+}
+.omarchy-button-ghost {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: var(--om-fg-muted) !important;
+}
+.omarchy-button-ghost:hover:not([disabled]) {
+  background-color: var(--om-control-hover-bg) !important;
+  color: var(--om-fg-bright) !important;
+}
+.omarchy-button-danger {
+  color: var(--om-fg) !important;
+  border-color: var(--om-line) !important;
+}
+.omarchy-button-danger:hover:not([disabled]) {
+  border-color: var(--om-accent) !important;
+  color: var(--om-accent) !important;
+}
+.omarchy-status {
+  padding: var(--om-space-sm) var(--om-space-md) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: var(--om-control-normal-border) !important;
+  border-radius: var(--om-radius) !important;
+  background-color: var(--om-control-normal-bg) !important;
+  color: var(--om-fg-bright) !important;
+  font-size: var(--om-font-body-small) !important;
+  line-height: 1.4 !important;
+}
+.omarchy-status[hidden] { display: none !important; }
+.omarchy-status-error {
+  border-color: var(--om-accent) !important;
+  color: var(--om-accent) !important;
+}
+.omarchy-app-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--om-space-xs) !important;
+}
+.omarchy-empty {
+  padding: var(--om-space-lg) var(--om-space-md) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: dashed !important;
+  border-color: var(--om-line) !important;
+  border-radius: var(--om-radius) !important;
+  color: var(--om-fg-muted) !important;
+  font-size: var(--om-font-body-small) !important;
+  text-align: center !important;
+}
+.omarchy-app-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--om-space-md) !important;
+  padding: var(--om-space-sm) var(--om-space-md) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: var(--om-radius) !important;
+  background-color: transparent !important;
+  transition: background-color var(--om-ease), border-color var(--om-ease) !important;
+}
+.omarchy-app-row:hover {
+  background-color: var(--om-control-hover-bg) !important;
+  border-color: var(--om-line-soft) !important;
+}
+.omarchy-app-icon {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: calc(var(--om-control-height) * 1.25) !important;
+  height: calc(var(--om-control-height) * 1.25) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: var(--om-control-normal-border) !important;
+  border-radius: var(--om-radius) !important;
+  background-color: var(--om-control-normal-bg) !important;
+  color: var(--om-accent) !important;
+  font-weight: 700 !important;
+  font-size: var(--om-font-subtitle) !important;
+}
+.omarchy-app-info {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--om-space-xxs) !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+.omarchy-app-name {
+  color: var(--om-fg-bright) !important;
+  font-size: var(--om-font-body) !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.omarchy-app-url {
+  color: var(--om-fg-muted) !important;
+  font-size: var(--om-font-caption) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.omarchy-app-system { opacity: 0.72 !important; }
+
+#zen-omarchy-first-run {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: var(--om-space-xl) !important;
+  background-color: var(--om-bg-deep) !important;
+  color: var(--om-fg) !important;
+  font-family: var(--om-font-ui) !important;
+  overflow: auto !important;
+}
+.zen-omarchy-first-run-card {
+  width: min(760px, 100%) !important;
+  max-height: 90vh !important;
+  overflow: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--om-space-lg) !important;
+  padding: calc(var(--om-panel-padding) * 1.5) !important;
+  border-width: var(--om-popups-border-width) !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: var(--om-radius) !important;
+  background:
+    linear-gradient(var(--om-popups-bg), var(--om-popups-bg)) padding-box,
+    var(--om-popups-border-paint) border-box !important;
+  color: var(--om-popups-text) !important;
+}
+.zen-omarchy-first-run-top {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--om-space-xs) !important;
+}
+.zen-omarchy-first-run-title {
+  margin: 0 !important;
+  color: var(--om-fg-bright) !important;
+  font-size: var(--om-font-heading) !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+}
+.zen-omarchy-first-run-lead {
+  margin: 0 !important;
+  max-width: 62ch !important;
+  color: var(--om-fg) !important;
+  font-size: var(--om-font-subtitle) !important;
+  line-height: 1.5 !important;
+}
+.zen-omarchy-first-run-swatches {
+  display: flex !important;
+  gap: var(--om-space-sm) !important;
+}
+.zen-omarchy-first-run-swatch {
+  width: 100% !important;
+  height: var(--om-space-lg) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: var(--om-line) !important;
+  border-radius: var(--om-radius-small) !important;
+}
+.omarchy-swatch-bg { background-color: var(--om-bg) !important; }
+.omarchy-swatch-surface { background-color: var(--om-surface) !important; }
+.omarchy-swatch-accent { background-color: var(--om-accent) !important; }
+.omarchy-swatch-fg { background-color: var(--om-fg-bright) !important; }
+.zen-omarchy-first-run-keys {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  gap: var(--om-space-sm) var(--om-space-lg) !important;
+}
+.zen-omarchy-first-run-key {
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--om-space-sm) !important;
+  min-width: 0 !important;
+}
+.zen-omarchy-first-run-kbd {
+  flex: 0 0 auto !important;
+  min-width: 108px !important;
+  padding: var(--om-control-padding-y) var(--om-space-sm) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: var(--om-control-normal-border) !important;
+  border-radius: var(--om-radius-small) !important;
+  background-color: var(--om-control-normal-bg) !important;
+  color: var(--om-accent) !important;
+  font-size: var(--om-font-caption) !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+.zen-omarchy-first-run-key-label {
+  color: var(--om-fg) !important;
+  font-size: var(--om-font-body-small) !important;
+  line-height: 1.35 !important;
+}
+.zen-omarchy-first-run-copy {
+  margin: 0 !important;
+  max-width: 62ch !important;
+  color: var(--om-fg-muted) !important;
+  font-size: var(--om-font-body-small) !important;
+  line-height: 1.5 !important;
+}
+.zen-omarchy-first-run-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: var(--om-space-sm) !important;
+}
+.zen-omarchy-first-run-button {
+  appearance: none !important;
+  min-height: var(--om-control-height) !important;
+  padding: var(--om-control-padding-y) var(--om-control-padding-x) !important;
+  border-width: var(--om-control-normal-border-width) !important;
+  border-style: solid !important;
+  border-color: var(--om-control-normal-border) !important;
+  border-radius: var(--om-radius) !important;
+  background-color: var(--om-control-normal-bg) !important;
+  color: var(--om-control-normal-color) !important;
+  font-family: var(--om-font-ui) !important;
+  font-size: var(--om-font-body-small) !important;
+  cursor: pointer !important;
+  transition: background-color var(--om-ease), border-color var(--om-ease), color var(--om-ease) !important;
+}
+.zen-omarchy-first-run-button:hover,
+.zen-omarchy-first-run-button:focus-visible {
+  background-color: var(--om-control-hover-bg) !important;
+  border-color: var(--om-control-hover-border) !important;
+  color: var(--om-control-hover-color) !important;
+  outline: none !important;
+}
+.zen-omarchy-first-run-button-primary {
+  background-color: var(--om-control-selected-bg) !important;
+  border-color: var(--om-control-selected-border) !important;
+  color: var(--om-control-selected-color) !important;
+}
+.zen-omarchy-first-run-button-primary:hover,
+.zen-omarchy-first-run-button-primary:focus-visible {
+  background-color: var(--om-control-hover-bg) !important;
+  border-color: var(--om-accent) !important;
+  color: var(--om-fg-bright) !important;
+}
+.zen-omarchy-first-run-foot {
+  color: var(--om-fg-muted) !important;
+  font-size: var(--om-font-caption) !important;
+  line-height: 1.4 !important;
+}
+
+/* Tab-modal dialogs (alert/confirm/prompt, permissions, print preview) are
+   children of browser.xhtml. Their inner documents carry the Omarchy tokens;
+   this themes the XUL wrapper and removes Zen's default dialog shadow. */
+.dialogOverlay > .dialogBox,
+.dialogBox.printDialogBox,
+.dialogOverlay .dialogFrame {
+  background-color: var(--om-bg) !important;
+  color: var(--om-fg) !important;
+}
+.dialogOverlay > .dialogBox {
+  border: 1px solid var(--om-line) !important;
+  border-radius: var(--om-radius) !important;
+  box-shadow: none !important;
 }

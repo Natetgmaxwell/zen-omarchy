@@ -1,0 +1,41 @@
+/* Zen Omarchy · XUL dialog buttons.
+   Linked into chrome://global/content/commonDialog.xhtml at build time. The
+   shadow-DOM buttons use system colors from chrome://global/skin/button.css,
+   which an AGENT_SHEET cannot override across the shadow boundary. An author
+   sheet in the dialog document can, through ::part(), while still inheriting
+   the live --om-* tokens from the content agent sheet. */
+@namespace url("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul");
+
+#commonDialog::part(dialog-button) {
+  appearance: none !important;
+  min-width: 6em !important;
+  min-height: var(--om-control-height, 32px) !important;
+  margin: 6px 5px 2px !important;
+  padding: var(--om-control-padding-y, 4px) var(--om-control-padding-x, 10px) !important;
+  background-color: var(--om-control-normal-bg, #2b2118) !important;
+  color: var(--om-fg, #d1b38a) !important;
+  border: 1px solid var(--om-control-normal-border, #7a5638) !important;
+  border-radius: var(--om-radius, 8px) !important;
+  font-family: var(--om-font-ui, monospace) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+#commonDialog::part(dialog-button):hover {
+  background-color: var(--om-control-hover-bg, #3a2c20) !important;
+  border-color: var(--om-control-hover-border, #a06e46) !important;
+  color: var(--om-fg-bright, #f0ddba) !important;
+}
+
+#commonDialog::part(dialog-button):focus-visible,
+#commonDialog::part(dialog-button)[default] {
+  background-color: var(--om-control-selected-bg, #4a3828) !important;
+  border-color: var(--om-control-selected-border, #c86a24) !important;
+  color: var(--om-fg-bright, #f0ddba) !important;
+  outline: none !important;
+}
+
+#commonDialog::part(dialog-button):is([disabled]) {
+  color: var(--om-fg-muted, #967c62) !important;
+  border-color: var(--om-line-soft, rgba(209, 179, 138, 0.2)) !important;
+}

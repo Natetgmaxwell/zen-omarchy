@@ -17,6 +17,11 @@ install -m644 "$REPO/share/zen-userchrome.css.tpl" "$OUT/zen-userchrome.css.tpl"
 install -m644 "$REPO/share/zen-usercontent.css.tpl" "$OUT/zen-usercontent.css.tpl"
 install -m644 "$REPO/share/omarchy-theme.js" "$OUT/omarchy-theme.js"
 install -m644 "$REPO/share/omarchy-shortcuts.js" "$OUT/omarchy-shortcuts.js"
+install -m644 "$REPO/share/omarchy-first-run.js" "$OUT/omarchy-first-run.js"
+install -m644 "$REPO/share/omarchy-widevine.js" "$OUT/omarchy-widevine.js"
+install -m644 "$REPO/share/omarchy-dialog.css" "$OUT/omarchy-dialog.css"
+install -m644 "$REPO/share/zen-omarchy-theme-parent.sys.mjs" "$OUT/zen-omarchy-theme-parent.sys.mjs"
+install -m644 "$REPO/share/zen-omarchy-theme-child.sys.mjs" "$OUT/zen-omarchy-theme-child.sys.mjs"
 install -m644 "$REPO/share/firefox-omarchy-prefs.js" "$OUT/firefox-omarchy-prefs.js"
 install -m644 "$REPO/share/brand.ftl" "$OUT/brand.ftl"
 install -m644 "$REPO/share/zen.desktop.in" "$OUT/zen.desktop.in"
@@ -24,6 +29,7 @@ install -m644 "$REPO/share/zen-omarchy.svg" "$OUT/zen-omarchy.svg"
 install -m644 "$REPO/packaging/policies.json" "$OUT/policies.json"
 install -m755 "$REPO/packaging/patch-runtime.sh" "$OUT/patch-runtime.sh"
 install -m755 "$REPO/packaging/patch-taskbar-tabs.py" "$OUT/patch-taskbar-tabs.py"
+install -m755 "$REPO/packaging/patch-command-palette.py" "$OUT/patch-command-palette.py"
 
 files=(
   zen-omarchy
@@ -34,6 +40,11 @@ files=(
   zen-usercontent.css.tpl
   omarchy-theme.js
   omarchy-shortcuts.js
+  omarchy-first-run.js
+  omarchy-widevine.js
+  omarchy-dialog.css
+  zen-omarchy-theme-parent.sys.mjs
+  zen-omarchy-theme-child.sys.mjs
   firefox-omarchy-prefs.js
   brand.ftl
   zen.desktop.in
@@ -41,6 +52,7 @@ files=(
   policies.json
   patch-runtime.sh
   patch-taskbar-tabs.py
+  patch-command-palette.py
 )
 sums=""
 for file in "${files[@]}"; do

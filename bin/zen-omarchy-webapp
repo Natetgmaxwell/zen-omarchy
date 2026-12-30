@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
-"""Launch an Omarchy web app as a Zen Omarchy Taskbar Tab."""
+"""Launch, install, remove, list and route Omarchy web apps as Zen Taskbar Tabs.
 
+Zen Omarchy keeps Omarchy's desktop-entry and window-class conventions, so the
+launcher, dock, notifications, MIME handlers and Hyprland rules work with no
+Zen-specific special cases. The browser side never needs a separate web-app
+runtime: each app is a Firefox Taskbar Tab with a pure-page window.
+"""
+
+import argparse
+import html
 import json
 import os
 import re
@@ -8,7 +16,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 from pathlib import Path
 
@@ -21,16 +31,59 @@ DESKTOP_ESCAPES = {
     "\\r": "\r",
     "\\\\": "\\",
 }
+MAX_HTML = 2_000_000
+MAX_MANIFEST = 1_000_000
+MAX_ICON = 8_000_000
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) "
+    "Gecko/20100101 Firefox/128.0"
+)
 
 
 def normalize_url(raw):
-    url = raw.strip()
+    url = str(raw or "").strip()
+    if not url:
+        raise ValueError("web app URL is empty")
+    if any(ch.isspace() for ch in url):
+        raise ValueError("web app URL must not contain whitespace")
     if not SCHEME.match(url):
         url = "https://" + url
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
         raise ValueError("web app URL must be http or https")
     return urllib.parse.urlunsplit(parsed)
+
+
+def url_origin(url):
+    parsed = urllib.parse.urlsplit(url)
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def url_path(url):
+    parsed = urllib.parse.urlsplit(url)
+    path = parsed.path or "/"
+    return path if path.startswith("/") else "/" + path
+
+
+def scope_prefix(url):
+    path = url_path(url)
+    return path if path.endswith("/") else path + "/"
+
+
+def url_in_scope(candidate, app_url):
+    parsed_candidate = urllib.parse.urlsplit(candidate)
+    parsed_app = urllib.parse.urlsplit(app_url)
+    if parsed_candidate.scheme.lower() not in ("http", "https"):
+        return False
+    if (parsed_candidate.hostname or "").lower() != (parsed_app.hostname or "").lower():
+        return False
+    app_path = url_path(app_url)
+    candidate_path = url_path(candidate)
+    if app_path == "/":
+        return True
+    if candidate_path == app_path or candidate_path.startswith(app_path.rstrip("/") + "/"):
+        return True
+    return False
 
 
 def chromium_window_class(url):
@@ -63,8 +116,31 @@ def desktop_unescape(value):
     return "".join(out)
 
 
+def desktop_string_escape(value):
+    value = str(value)
+    value = value.replace("\\", "\\\\")
+    value = value.replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+    if value.startswith(" "):
+        value = "\\s" + value[1:]
+    return value
+
+
+def desktop_exec_arg(value):
+    value = str(value)
+    value = (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("`", "\\`")
+        .replace("$", "\\$")
+        .replace("%", "%%")
+    )
+    return f'"{value}"'
+
+
 def parse_desktop(path):
-    name = icon = startup_wm_class = None
+    name = icon = startup_wm_class = comment = None
+    marker_url = None
+    managed = False
     execs = []
     in_entry = False
     try:
@@ -83,17 +159,46 @@ def parse_desktop(path):
         key, value = line.split("=", 1)
         if key == "Name" and name is None:
             name = desktop_unescape(value).strip()
+        elif key == "Comment" and comment is None:
+            comment = desktop_unescape(value).strip()
         elif key == "Icon" and icon is None:
             icon = desktop_unescape(value).strip()
         elif key == "Exec":
             execs.append(desktop_unescape(value))
         elif key == "StartupWMClass" and startup_wm_class is None:
             startup_wm_class = desktop_unescape(value).strip()
+        elif key == "X-Zen-Omarchy-URL":
+            marker_url = desktop_unescape(value).strip()
+        elif key == "X-Zen-Omarchy-WebApp":
+            managed = desktop_unescape(value).strip().lower() == "true"
+    urls = []
+    for exec_line in execs:
+        for match in URL_IN_EXEC.findall(exec_line):
+            try:
+                candidate = normalize_url(match)
+            except ValueError:
+                continue
+            if candidate not in urls:
+                urls.append(candidate)
+    url = marker_url
+    if not url and urls:
+        url = urls[0]
+    if url:
+        try:
+            url = normalize_url(url)
+        except ValueError:
+            url = None
     return {
+        "path": path,
         "name": name,
+        "comment": comment,
         "icon": icon,
         "startup_wm_class": startup_wm_class,
         "execs": execs,
+        "urls": urls,
+        "url": url,
+        "managed": managed,
+        "removable": is_user_desktop_path(path),
     }
 
 
@@ -103,15 +208,14 @@ def desktop_dirs():
     if xdg_data:
         dirs.append(Path(xdg_data) / "applications")
     dirs.append(Path.home() / ".local/share/applications")
+    xdg_data_dirs = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
+    for raw in xdg_data_dirs.split(":"):
+        if raw:
+            dirs.append(Path(raw) / "applications")
     omarchy_path = os.environ.get("OMARCHY_PATH")
     if omarchy_path:
         dirs.append(Path(omarchy_path) / "applications")
-    dirs.extend(
-        [
-            Path("/usr/share/omarchy/applications"),
-            Path("/usr/share/applications"),
-        ]
-    )
+    dirs.append(Path("/usr/share/omarchy/applications"))
     seen = set()
     result = []
     for directory in dirs:
@@ -122,29 +226,101 @@ def desktop_dirs():
     return result
 
 
+def user_desktop_dirs():
+    dirs = []
+    xdg_data = os.environ.get("XDG_DATA_HOME")
+    if xdg_data:
+        dirs.append(Path(xdg_data) / "applications")
+    dirs.append(Path.home() / ".local/share/applications")
+    seen = set()
+    result = []
+    for directory in dirs:
+        key = str(directory)
+        if key not in seen:
+            seen.add(key)
+            result.append(directory)
+    return result
+
+
+def is_user_desktop_path(path):
+    try:
+        resolved = Path(path).expanduser().resolve()
+    except OSError:
+        return False
+    for directory in user_desktop_dirs():
+        try:
+            if resolved.parent == directory.expanduser().resolve():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def all_desktop_entries():
+    entries = []
+    seen = set()
+    for directory in desktop_dirs():
+        try:
+            paths = sorted(directory.glob("*.desktop"))
+        except OSError:
+            continue
+        for path in paths:
+            try:
+                key = str(path.resolve())
+            except OSError:
+                key = str(path)
+            if key in seen:
+                continue
+            seen.add(key)
+            entry = parse_desktop(path)
+            if entry:
+                entries.append(entry)
+    return entries
+
+
+def is_webapp_entry(entry):
+    if not entry:
+        return False
+    if entry.get("managed"):
+        return True
+    for exec_line in entry.get("execs") or []:
+        if "omarchy-launch-webapp" in exec_line or "omarchy-webapp-handler" in exec_line:
+            return True
+    return False
+
+
+def webapp_desktop_entries():
+    return [entry for entry in all_desktop_entries() if is_webapp_entry(entry)]
+
+
 def find_desktop_entry(url, class_name):
     wanted = url.rstrip("/")
     class_match = None
-    for directory in desktop_dirs():
-        try:
-            entries = sorted(directory.glob("*.desktop"))
-        except OSError:
-            continue
-        for path in entries:
-            entry = parse_desktop(path)
-            if not entry:
-                continue
-            if class_match is None and entry["startup_wm_class"] == class_name:
-                class_match = entry
-            for exec_line in entry["execs"]:
-                for match in URL_IN_EXEC.findall(exec_line):
-                    try:
-                        candidate = normalize_url(match).rstrip("/")
-                    except ValueError:
-                        continue
-                    if candidate == wanted:
-                        return entry
-    return class_match
+    for entry in webapp_desktop_entries():
+        if class_match is None and entry["startup_wm_class"] == class_name:
+            class_match = entry
+        if entry["url"] and entry["url"].rstrip("/") == wanted:
+            return entry
+        for candidate in entry["urls"]:
+            if candidate.rstrip("/") == wanted:
+                return entry
+    if class_match:
+        return class_match
+    # Fallback for legacy/non-webapp entries that still use the same class.
+    for entry in all_desktop_entries():
+        if entry["startup_wm_class"] == class_name:
+            return entry
+        for candidate in entry["urls"]:
+            if candidate.rstrip("/") == wanted:
+                return entry
+    return None
+
+
+def data_home():
+    xdg_data = os.environ.get("XDG_DATA_HOME")
+    if xdg_data:
+        return Path(xdg_data)
+    return Path.home() / ".local/share"
 
 
 def icon_source(icon, name):
@@ -154,16 +330,18 @@ def icon_source(icon, name):
         if icon_path.is_file():
             return icon_path
         icon_stem = icon_path.stem
-        icon_dirs = [Path.home() / ".local/share/icons", Path("/usr/share/icons")]
+        icon_dirs = [data_home() / "icons", Path("/usr/share/icons")]
         for root in icon_dirs:
             for size in ("256x256", "128x128", "64x64", "48x48", "32x32", "512x512"):
-                candidates.append(root / "hicolor" / size / "apps" / f"{icon_stem}.png")
+                for ext in (".png", ".svg"):
+                    candidates.append(root / "hicolor" / size / "apps" / f"{icon_stem}{ext}")
             candidates.append(root / f"{icon_stem}.png")
         candidates.append(Path("/usr/share/pixmaps") / f"{icon_stem}.png")
     if name:
-        for root in (Path.home() / ".local/share/icons/hicolor", Path("/usr/share/icons/hicolor")):
-            for size in ("256x256", "128x128", "64x64"):
-                candidates.append(root / size / "apps" / f"{name}.png")
+        for root in (data_home() / "icons/hicolor", Path("/usr/share/icons/hicolor")):
+            for size in ("256x256", "128x128", "64x64", "scalable"):
+                for ext in (".png", ".svg"):
+                    candidates.append(root / size / "apps" / f"{name}{ext}")
     for candidate in candidates:
         if candidate.is_file():
             return candidate
@@ -182,7 +360,8 @@ def zen_profiles():
     return [
         path
         for path in sorted(zen_root.iterdir())
-        if path.is_dir() and (path / "prefs.js").exists()
+        if path.is_dir()
+        and ((path / "prefs.js").exists() or (path / "times.json").exists())
     ]
 
 
@@ -217,7 +396,8 @@ def register_in_profile(profile, app_id, url, name, class_name, icon):
     if not isinstance(tabs, list):
         tabs = []
         data["taskbarTabs"] = tabs
-    hostname = urllib.parse.urlsplit(url).hostname or ""
+    parsed = urllib.parse.urlsplit(url)
+    hostname = (parsed.hostname or "").lower()
     entry = {
         "id": app_id,
         "scopes": [{"hostname": hostname}],
@@ -238,9 +418,43 @@ def register_in_profile(profile, app_id, url, name, class_name, icon):
         icons.mkdir(parents=True, exist_ok=True)
         target = icons / f"{app_id}.png"
         try:
+            if Path(icon).suffix.lower() == ".svg":
+                # Taskbar Tab icons are raster PNGs; keep a copy of the SVG only
+                # when the profile already has a usable icon.
+                if not target.exists():
+                    return
             shutil.copyfile(icon, target)
         except OSError:
             pass
+
+
+def unregister_from_profile(profile, app_id):
+    registry_path = profile / "taskbartabs" / "taskbartabs.json"
+    if not registry_path.exists():
+        return
+    try:
+        data = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    tabs = data.get("taskbarTabs")
+    if not isinstance(tabs, list):
+        return
+    filtered = [tab for tab in tabs if not (isinstance(tab, dict) and tab.get("id") == app_id)]
+    if len(filtered) == len(tabs):
+        return
+    data["taskbarTabs"] = filtered
+    try:
+        write_json_atomic(registry_path, data)
+    except OSError:
+        pass
+    try:
+        icon = profile / "taskbartabs" / "icons" / f"{app_id}.png"
+        if icon.exists():
+            icon.unlink()
+    except OSError:
+        pass
 
 
 def is_zen_client(client):
@@ -307,32 +521,39 @@ def zen_launcher():
     return None
 
 
-def main():
-    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
-        print("Usage: zen-omarchy-webapp <url> [browser-arguments...]", file=sys.stderr)
-        return 1 if len(sys.argv) < 2 else 0
+def notify(headline, body="", glyph="󰏖"):
+    if os.environ.get("ZEN_OMARCHY_NOTIFY", "").lower() in ("0", "false", "no"):
+        return
+    helper = shutil.which("omarchy-notification-send")
+    if not helper:
+        return
+    args = [helper, "-g", glyph, headline]
+    if body:
+        args.append(body)
     try:
-        url = normalize_url(sys.argv[1])
-    except ValueError as error:
-        print(f"zen-omarchy-webapp: {error}", file=sys.stderr)
-        return 1
+        subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
-    class_name = chromium_window_class(url)
+
+def launch_app(url, entry=None, class_name=None, app_url=None):
+    class_name = class_name or chromium_window_class(url)
     if focus_existing(class_name):
         return 0
-
-    entry = find_desktop_entry(url, class_name)
-    hostname = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if entry is None:
+        entry = find_desktop_entry(url, class_name)
+    app_url = app_url or (entry.get("url") if entry else None) or url
+    hostname = (urllib.parse.urlsplit(app_url).hostname or "").lower()
     fallback_name = hostname[4:] if hostname.startswith("www.") else hostname
     name = (entry and entry.get("name")) or fallback_name or "Web App"
     icon = icon_source(entry.get("icon") if entry else None, name)
-    app_id = str(uuid.uuid5(uuid.NAMESPACE_URL, url))
+    app_id = str(uuid.uuid5(uuid.NAMESPACE_URL, app_url))
 
     profiles = zen_profiles()
     registered = False
     for profile in profiles:
         try:
-            register_in_profile(profile, app_id, url, name, class_name, icon)
+            register_in_profile(profile, app_id, app_url, name, class_name, icon)
             registered = True
         except OSError:
             continue
@@ -355,6 +576,643 @@ def main():
         close_fds=True,
     )
     return 0
+
+
+# ---------------------------------------------------------------- manifest/icon
+
+def http_get(url, limit):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "*/*",
+            "Accept-Language": "en-US,en;q=0.9",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=8) as response:
+        final_url = response.geturl()
+        content_type = (response.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        data = response.read(limit + 1)
+        if len(data) > limit:
+            data = data[:limit]
+        return final_url, content_type, data
+
+
+def html_links(base_url, text):
+    links = []
+    for match in re.finditer(r"<link\b[^>]*>", text, re.I | re.S):
+        tag = match.group(0)
+        attrs = {}
+        for attr in re.finditer(
+            r"([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
+            tag,
+        ):
+            key = attr.group(1).lower()
+            value = next((g for g in attr.groups()[1:] if g is not None), "")
+            attrs[key] = html.unescape(value).strip()
+        rel = attrs.get("rel", "").lower().split()
+        href = attrs.get("href")
+        if href:
+            links.append(
+                {
+                    "rel": rel,
+                    "href": urllib.parse.urljoin(base_url, href),
+                    "sizes": attrs.get("sizes", ""),
+                    "type": attrs.get("type", ""),
+                }
+            )
+    return links
+
+
+def page_title(text):
+    match = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+    if not match:
+        return ""
+    title = re.sub(r"\s+", " ", html.unescape(match.group(1))).strip()
+    return title[:80]
+
+
+def parse_icon_size(entry):
+    best = 0
+    for value in re.split(r"[\s,]+", entry.get("sizes", "").lower()):
+        if "x" in value:
+            try:
+                width, height = value.split("x", 1)
+                best = max(best, min(int(width), int(height)))
+            except ValueError:
+                continue
+    return best
+
+
+def download_icon_bytes(url):
+    try:
+        final_url, content_type, data = http_get(url, MAX_ICON)
+    except (OSError, ValueError, urllib.error.URLError, TimeoutError):
+        return None
+    if not data or len(data) < 8:
+        return None
+    if content_type and not content_type.startswith("image/"):
+        # Some servers omit or mislabel Content-Type. Trust strong magic bytes.
+        pass
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ("png", data)
+    if data.startswith(b"\xff\xd8\xff"):
+        return ("jpg", data)
+    if data[:4] == b"\x00\x00\x01\x00":
+        return ("ico", data)
+    head = data[:1024].lstrip()
+    if head.startswith(b"<svg") or (head.startswith(b"<?xml") and b"<svg" in head):
+        return ("svg", data)
+    return None
+
+
+def discover_site_metadata(url):
+    meta = {
+        "name": None,
+        "description": None,
+        "icon": None,
+        "icon_kind": None,
+        "manifest_url": None,
+    }
+    icon_candidates = []
+    try:
+        final_url, content_type, raw = http_get(url, MAX_HTML)
+    except (OSError, ValueError, urllib.error.URLError, TimeoutError):
+        final_url = url
+        content_type = ""
+        raw = b""
+    text = raw.decode("utf-8", errors="ignore") if raw else ""
+    title = page_title(text)
+    if "html" in content_type or "<html" in text[:2000].lower() or "<link" in text.lower():
+        links = html_links(final_url, text)
+        manifest_links = [
+            link for link in links
+            if "manifest" in link["rel"] and link["href"].startswith(("http://", "https://"))
+        ]
+        for link in manifest_links:
+            meta["manifest_url"] = link["href"]
+            try:
+                manifest_final, _, manifest_raw = http_get(link["href"], MAX_MANIFEST)
+                manifest = json.loads(manifest_raw.decode("utf-8", errors="ignore"))
+            except (OSError, ValueError, urllib.error.URLError, TimeoutError):
+                continue
+            if not isinstance(manifest, dict):
+                continue
+            name = manifest.get("short_name") or manifest.get("name")
+            if isinstance(name, str) and name.strip():
+                meta["name"] = name.strip()[:80]
+            description = manifest.get("description")
+            if isinstance(description, str) and description.strip():
+                meta["description"] = description.strip()[:160]
+            icons = manifest.get("icons")
+            if isinstance(icons, list):
+                valid = []
+                for icon in icons:
+                    if not isinstance(icon, dict) or not isinstance(icon.get("src"), str):
+                        continue
+                    src = icon["src"].strip()
+                    if not src or src.startswith("data:"):
+                        continue
+                    absolute = urllib.parse.urljoin(manifest_final, src)
+                    if not absolute.startswith(("http://", "https://")):
+                        continue
+                    kind = str(icon.get("type") or "").lower()
+                    src_lower = absolute.lower()
+                    if kind == "image/svg+xml" or src_lower.endswith(".svg"):
+                        rank = 1
+                    elif kind in ("image/png", "image/jpeg", "image/webp") or src_lower.endswith((".png", ".jpg", ".jpeg", ".webp")):
+                        rank = 1000
+                    else:
+                        rank = 2
+                    size = parse_icon_size(icon)
+                    if size == 0 and kind == "image/svg+xml":
+                        size = 512
+                    valid.append((size, rank, absolute))
+                valid.sort(key=lambda item: (item[0], item[1]), reverse=True)
+                icon_candidates.extend(item[2] for item in valid)
+        apple = [link["href"] for link in links if "apple-touch-icon" in link["rel"]]
+        icon_candidates.extend(sorted(apple, key=lambda value: 0))
+        favicons = [
+            link for link in links
+            if "icon" in link["rel"] and "apple-touch-icon" not in link["rel"]
+        ]
+        favicons.sort(key=parse_icon_size, reverse=True)
+        icon_candidates.extend(link["href"] for link in favicons)
+        origin = url_origin(final_url)
+        icon_candidates.append(origin + "/apple-touch-icon.png")
+    if not meta["name"] and title:
+        meta["name"] = title[:80]
+    for candidate in icon_candidates:
+        downloaded = download_icon_bytes(candidate)
+        if downloaded and downloaded[0] in ("png", "jpg", "svg"):
+            meta["icon"] = downloaded[1]
+            meta["icon_kind"] = downloaded[0]
+            meta["icon_url"] = candidate
+            break
+    return meta
+
+
+def icon_slug(name):
+    slug = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")
+    return slug or "webapp"
+
+
+def fallback_icon_svg(name):
+    letter = (re.sub(r"[^A-Za-z0-9]", "", str(name)) or "W")[0].upper()
+    escaped = html.escape(letter)
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">'
+        '<rect width="256" height="256" rx="56" fill="#1a1b26"/>'
+        '<text x="128" y="164" text-anchor="middle" font-family="sans-serif" '
+        f'font-size="132" font-weight="700" fill="#c0caf5">{escaped}</text>'
+        "</svg>\n"
+    ).encode("utf-8")
+
+
+def install_icon(name, bytes_data=None, kind=None, icon_ref=None):
+    """Store an icon and return the desktop Icon= value (icon theme name)."""
+    home = data_home()
+    slug = icon_slug(name)
+    icon_dir_png = home / "icons/hicolor/256x256/apps"
+    icon_dir_svg = home / "icons/hicolor/scalable/apps"
+
+    if icon_ref:
+        source = Path(icon_ref).expanduser()
+        if source.is_file():
+            suffix = source.suffix.lower()
+            if suffix == ".svg":
+                icon_dir_svg.mkdir(parents=True, exist_ok=True)
+                target = icon_dir_svg / f"{slug}.svg"
+                try:
+                    shutil.copyfile(source, target)
+                    refresh_icon_cache(home)
+                    return slug
+                except OSError:
+                    pass
+            elif suffix in (".png", ".jpg", ".jpeg"):
+                icon_dir_png.mkdir(parents=True, exist_ok=True)
+                target = icon_dir_png / f"{slug}.png"
+                try:
+                    shutil.copyfile(source, target)
+                    refresh_icon_cache(home)
+                    return slug
+                except OSError:
+                    pass
+
+    if bytes_data and kind == "png":
+        icon_dir_png.mkdir(parents=True, exist_ok=True)
+        target = icon_dir_png / f"{slug}.png"
+        try:
+            target.write_bytes(bytes_data)
+            refresh_icon_cache(home)
+            return slug
+        except OSError:
+            pass
+    elif bytes_data and kind == "svg":
+        icon_dir_svg.mkdir(parents=True, exist_ok=True)
+        target = icon_dir_svg / f"{slug}.svg"
+        try:
+            target.write_bytes(bytes_data)
+            refresh_icon_cache(home)
+            return slug
+        except OSError:
+            pass
+
+    icon_dir_svg.mkdir(parents=True, exist_ok=True)
+    target = icon_dir_svg / f"{slug}.svg"
+    try:
+        target.write_bytes(fallback_icon_svg(name))
+        refresh_icon_cache(home)
+    except OSError:
+        return None
+    return slug
+
+
+def refresh_icon_cache(home):
+    icon_root = home / "icons/hicolor"
+    if icon_root.is_dir() and shutil.which("gtk-update-icon-cache"):
+        try:
+            subprocess.run(
+                ["gtk-update-icon-cache", "-q", "-f", "-t", str(icon_root)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def sanitize_desktop_name(name):
+    clean = re.sub(r"[\x00-\x1f/\\]+", " ", str(name or "")).strip()
+    clean = re.sub(r"\s+", " ", clean)[:80]
+    if not clean or clean in (".", ".."):
+        clean = "Web App"
+    return clean
+
+
+def desktop_file_for_name(name, url):
+    desktop_dir = (Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications")
+    base = sanitize_desktop_name(name)
+    candidate = desktop_dir / f"{base}.desktop"
+    if not candidate.exists():
+        return candidate
+    existing = parse_desktop(candidate)
+    if existing and existing.get("url") == url:
+        return candidate
+    host = (urllib.parse.urlsplit(url).hostname or "webapp").lower()
+    candidate = desktop_dir / f"{base} ({host}).desktop"
+    counter = 2
+    while candidate.exists():
+        existing = parse_desktop(candidate)
+        if existing and existing.get("url") == url:
+            return candidate
+        candidate = desktop_dir / f"{base} ({host} {counter}).desktop"
+        counter += 1
+    return candidate
+
+
+def write_desktop_entry(name, url, icon_value, class_name):
+    desktop_dir = (Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications")
+    desktop_dir.mkdir(parents=True, exist_ok=True)
+    path = desktop_file_for_name(name, url)
+    exec_command = f"omarchy-launch-webapp {desktop_exec_arg(url)}"
+    lines = [
+        "[Desktop Entry]",
+        "Version=1.0",
+        f"Name={desktop_string_escape(name)}",
+        f"Comment={desktop_string_escape(f'Open {name} as a Zen Omarchy web app')}",
+        f"Exec={desktop_string_escape(exec_command)}",
+        "Terminal=false",
+        "Type=Application",
+        f"StartupWMClass={desktop_string_escape(class_name)}",
+        "StartupNotify=true",
+        "Categories=Network;WebBrowser;",
+        "X-Zen-Omarchy-WebApp=true",
+        f"X-Zen-Omarchy-URL={desktop_string_escape(url)}",
+    ]
+    if icon_value:
+        lines.append(f"Icon={desktop_string_escape(icon_value)}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o755)
+    except OSError:
+        pass
+    if shutil.which("update-desktop-database"):
+        try:
+            subprocess.run(
+                ["update-desktop-database", "-q", str(desktop_dir)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return path
+
+
+def cmd_install(args):
+    url = normalize_url(args.url)
+    if args.name:
+        name = sanitize_desktop_name(args.name)
+        meta = {"name": name, "description": None, "icon": None, "icon_kind": None}
+        if not args.icon:
+            # Still try the site's manifest and icon, but keep the user's name.
+            discovered = discover_site_metadata(url)
+            meta["description"] = discovered.get("description")
+            meta["icon"] = discovered.get("icon")
+            meta["icon_kind"] = discovered.get("icon_kind")
+            meta["manifest_url"] = discovered.get("manifest_url")
+    else:
+        meta = discover_site_metadata(url)
+        name = sanitize_desktop_name(
+            meta.get("name")
+            or (urllib.parse.urlsplit(url).hostname or "Web App")
+            .removeprefix("www.")
+            or "Web App"
+        )
+    class_name = chromium_window_class(url)
+    icon_value = install_icon(
+        name,
+        bytes_data=meta.get("icon"),
+        kind=meta.get("icon_kind"),
+        icon_ref=args.icon,
+    )
+    desktop_path = write_desktop_entry(name, url, icon_value, class_name)
+    entry = parse_desktop(desktop_path)
+    icon_path = icon_source(entry.get("icon") if entry else icon_value, name)
+    app_id = str(uuid.uuid5(uuid.NAMESPACE_URL, url))
+    profiles = zen_profiles()
+    for profile in profiles:
+        try:
+            register_in_profile(profile, app_id, url, name, class_name, icon_path)
+        except OSError:
+            continue
+    notify("Web app installed", name, "󰏖")
+    result = {
+        "ok": True,
+        "name": name,
+        "url": url,
+        "class": class_name,
+        "desktop": str(desktop_path),
+        "icon": icon_value,
+        "id": app_id,
+        "profiles": [str(profile) for profile in profiles],
+    }
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print(f"Installed {name}: {url}")
+    return 0
+
+
+def remove_desktop_entry(entry, dry_run=False):
+    path = Path(entry["path"])
+    icon = entry.get("icon")
+    if not dry_run:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    # Only delete an icon that no other desktop entry still references.
+    if icon and not dry_run:
+        still_used = False
+        for other in all_desktop_entries():
+            if other.get("path") == path:
+                continue
+            if other.get("icon") == icon:
+                still_used = True
+                break
+        if not still_used:
+            stem = Path(icon).stem
+            home = data_home()
+            candidates = [
+                home / "icons/hicolor/256x256/apps" / f"{stem}.png",
+                home / "icons/hicolor/scalable/apps" / f"{stem}.svg",
+                home / "icons/hicolor/128x128/apps" / f"{stem}.png",
+                home / "icons/hicolor/64x64/apps" / f"{stem}.png",
+                home / "applications/icons" / f"{stem}.png",
+            ]
+            for candidate in candidates:
+                try:
+                    if candidate.is_file():
+                        candidate.unlink()
+                except OSError:
+                    pass
+            refresh_icon_cache(home)
+    if not dry_run and shutil.which("update-desktop-database"):
+        try:
+            subprocess.run(
+                ["update-desktop-database", "-q", str(path.parent)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if not dry_run and entry.get("url"):
+        app_id = str(uuid.uuid5(uuid.NAMESPACE_URL, entry["url"]))
+        for profile in zen_profiles():
+            unregister_from_profile(profile, app_id)
+    return path
+
+
+def find_entries_for_selector(selector):
+    selector = str(selector or "").strip()
+    if not selector:
+        return []
+    path = Path(selector).expanduser()
+    if path.suffix == ".desktop" and path.is_file():
+        entry = parse_desktop(path)
+        return [entry] if entry else []
+    matches = []
+    try:
+        wanted_url = normalize_url(selector).rstrip("/")
+    except ValueError:
+        wanted_url = None
+    lowered = selector.lower()
+    for entry in webapp_desktop_entries():
+        if wanted_url and entry.get("url") and entry["url"].rstrip("/") == wanted_url:
+            matches.append(entry)
+            continue
+        if entry.get("url") and entry["url"].rstrip("/") == selector.rstrip("/"):
+            matches.append(entry)
+            continue
+        if entry.get("name") and entry["name"].lower() == lowered:
+            matches.append(entry)
+            continue
+        if Path(entry["path"]).stem.lower() == lowered:
+            matches.append(entry)
+    return matches
+
+
+def cmd_remove(args):
+    selectors = list(args.selector or [])
+    if args.desktop:
+        selectors.append(args.desktop)
+    if args.current:
+        if not args.url:
+            print("zen-omarchy-webapp remove --current: a URL is required", file=sys.stderr)
+            return 2
+        selectors.append(args.url)
+    if not selectors:
+        print("Usage: zen-omarchy-webapp remove <name|url|desktop-file>", file=sys.stderr)
+        return 2
+    removed = []
+    seen = set()
+    for selector in selectors:
+        for entry in find_entries_for_selector(selector):
+            key = str(entry["path"])
+            if key in seen:
+                continue
+            seen.add(key)
+            if not entry.get("removable"):
+                continue
+            remove_desktop_entry(entry, dry_run=args.dry_run)
+            removed.append(entry)
+    if not removed:
+        print(f"No removable web app matched: {', '.join(selectors)}", file=sys.stderr)
+        return 1
+    if not args.dry_run:
+        for entry in removed:
+            notify("Web app removed", entry.get("name") or "", "")
+    result = {
+        "ok": True,
+        "removed": [
+            {
+                "name": entry.get("name"),
+                "url": entry.get("url"),
+                "desktop": str(entry.get("path")),
+            }
+            for entry in removed
+        ],
+    }
+    if args.json:
+        print(json.dumps(result))
+    else:
+        for entry in removed:
+            print(f"Removed {entry.get('name') or entry.get('url') or entry.get('path')}")
+    return 0
+
+
+def entry_to_app(entry):
+    icon = icon_source(entry.get("icon"), entry.get("name") or "")
+    return {
+        "name": entry.get("name") or "",
+        "url": entry.get("url") or "",
+        "class": entry.get("startup_wm_class") or "",
+        "icon": entry.get("icon") or "",
+        "icon_path": str(icon) if icon else "",
+        "desktop": str(entry.get("path")),
+        "managed": bool(entry.get("managed")),
+        "removable": bool(entry.get("removable")),
+        "id": str(uuid.uuid5(uuid.NAMESPACE_URL, entry["url"])) if entry.get("url") else "",
+    }
+
+
+def cmd_list(args):
+    apps = [entry_to_app(entry) for entry in webapp_desktop_entries()]
+    apps.sort(key=lambda app: (app["name"].lower(), app["url"]))
+    if args.json:
+        print(json.dumps({"ok": True, "apps": apps}))
+    else:
+        if not apps:
+            print("No Omarchy web apps installed.")
+            return 0
+        for app in apps:
+            marker = "" if app["removable"] else " [system]"
+            print(f"{app['name']}\t{app['url']}{marker}")
+    return 0
+
+
+def cmd_route(args):
+    url = normalize_url(args.url)
+    matches = []
+    for entry in webapp_desktop_entries():
+        app_url = entry.get("url")
+        if not app_url:
+            continue
+        if url_in_scope(url, app_url):
+            path = url_path(app_url)
+            matches.append((len(path), entry, app_url))
+    if not matches:
+        return 1
+    matches.sort(key=lambda item: item[0], reverse=True)
+    _, entry, app_url = matches[0]
+    if args.print_only:
+        print(json.dumps(entry_to_app(entry)))
+        return 0
+    class_name = entry.get("startup_wm_class") or chromium_window_class(app_url)
+    return launch_app(
+        url,
+        entry=entry,
+        class_name=class_name,
+        app_url=app_url,
+    )
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="zen-omarchy-webapp",
+        description="Launch or manage Omarchy web apps as Zen Taskbar Tabs.",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    install = subparsers.add_parser("install", help="Install the current page as an Omarchy web app")
+    install.add_argument("url")
+    install.add_argument("--name")
+    install.add_argument("--icon")
+    install.add_argument("--json", action="store_true")
+    install.set_defaults(func=cmd_install)
+
+    remove = subparsers.add_parser("remove", help="Remove an installed web app")
+    remove.add_argument("selector", nargs="*")
+    remove.add_argument("--desktop")
+    remove.add_argument("--current", action="store_true")
+    remove.add_argument("--url", help="URL for --current")
+    remove.add_argument("--dry-run", action="store_true")
+    remove.add_argument("--json", action="store_true")
+    remove.set_defaults(func=cmd_remove)
+
+    listing = subparsers.add_parser("list", help="List installed web apps")
+    listing.add_argument("--json", action="store_true")
+    listing.set_defaults(func=cmd_list)
+
+    route = subparsers.add_parser("route", help="Route a URL to a registered web app, or exit 1")
+    route.add_argument("url")
+    route.add_argument("--print-only", action="store_true")
+    route.set_defaults(func=cmd_route)
+
+    launch = subparsers.add_parser("launch", help="Launch a URL as a web app")
+    launch.add_argument("url")
+    launch.set_defaults(func=lambda args: launch_app(normalize_url(args.url)))
+
+    return parser
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv or argv[0] in ("-h", "--help"):
+        if not argv:
+            print("Usage: zen-omarchy-webapp <url> [browser-arguments...]", file=sys.stderr)
+            print("       zen-omarchy-webapp install|remove|list|route ...", file=sys.stderr)
+            return 1
+        build_parser().print_help()
+        return 0
+    if argv[0] in ("install", "remove", "list", "route", "launch"):
+        parser = build_parser()
+        args = parser.parse_args(argv)
+        try:
+            return args.func(args)
+        except ValueError as error:
+            print(f"zen-omarchy-webapp: {error}", file=sys.stderr)
+            return 1
+    # Backwards-compatible launch mode: zen-omarchy-webapp <url> [browser args].
+    try:
+        url = normalize_url(argv[0])
+    except ValueError as error:
+        print(f"zen-omarchy-webapp: {error}", file=sys.stderr)
+        return 1
+    return launch_app(url)
 
 
 if __name__ == "__main__":

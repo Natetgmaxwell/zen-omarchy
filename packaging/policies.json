@@ -3,6 +3,10 @@
     "DisableAppUpdate": true,
     "DefaultSerialGuardSetting": 3,
     "DontCheckDefaultBrowser": true,
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Locked": false
+    },
     "Preferences": {
       "apz.overscroll.enabled": {
         "Value": true,
@@ -12,7 +16,19 @@
         "Value": true,
         "Status": "default"
       },
+      "media.hardware-video-decoding.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
       "media.hardware-video-decoding.force-enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "media.webrtc.capture.allow-pipewire": {
+        "Value": true,
+        "Status": "default"
+      },
+      "media.webrtc.camera.allow-pipewire": {
         "Value": true,
         "Status": "default"
       },

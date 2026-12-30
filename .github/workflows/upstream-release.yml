@@ -1,0 +1,49 @@
+name: Track upstream Zen release
+
+on:
+  schedule:
+    # Check once a day for a new zen-browser/desktop release.
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional upstream Zen version (defaults to the latest release)
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - name: Update package version and source checksums
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
+          if [[ -n $VERSION ]]; then
+            packaging/update-upstream-version.sh "$VERSION"
+          else
+            packaging/update-upstream-version.sh
+          fi
+      - name: Validate staged recipe
+        run: |
+          packaging/stage.sh /tmp/zen-omarchy-bin
+          bash -n /tmp/zen-omarchy-bin/PKGBUILD
+      - name: Commit upstream version bump
+        run: |
+          if git diff --quiet -- packaging/PKGBUILD.in; then
+            echo "No upstream update needed."
+            exit 0
+          fi
+          version="$(sed -n 's/^pkgver=//p' packaging/PKGBUILD.in)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packaging/PKGBUILD.in
+          git commit -m "Track upstream Zen $version"
+          git push

@@ -28,6 +28,12 @@ fi
 
 ZEN_SOURCE="${ZEN_SOURCE:-/opt/zen-browser-bin}"
 FORK="$HOME/.local/opt/zen-omarchy"
+UPDATE=0
+for arg in "$@"; do
+  case $arg in
+    --update|update) UPDATE=1 ;;
+  esac
+done
 
 for cmd in cp zip unzip python3 install omarchy-theme-color; do
   command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
@@ -45,80 +51,59 @@ if [[ ! -x "$ZEN_SOURCE/zen-bin" && $ZEN_SOURCE == /opt/zen-browser-bin ]]; then
 fi
 [[ -x "$ZEN_SOURCE/zen-bin" ]] || { echo "Zen not found at $ZEN_SOURCE" >&2; exit 1; }
 
-say "Building Zen Omarchy runtime at $FORK"
-rm -rf "$FORK"
+# A running browser keeps its executable mapped and may still spawn child
+# processes from the runtime directory. Replace it only after every Zen Omarchy
+# window is closed so profiles and tabs stay intact.
+if pgrep -u "$USER" -f -- "$FORK/zen-bin" >/dev/null 2>&1; then
+  echo "Zen Omarchy is running from $FORK." >&2
+  echo "Close its windows, then run the update again. Profiles and tabs are kept." >&2
+  exit 1
+fi
+
+if (( UPDATE )); then
+  say "Updating Zen Omarchy runtime at $FORK (profiles and tabs are kept)"
+else
+  say "Building Zen Omarchy runtime at $FORK"
+fi
 mkdir -p "$(dirname "$FORK")"
-cp -a "$ZEN_SOURCE" "$FORK"
-
-python3 - "$FORK/application.ini" <<'PY'
-import sys
-path = sys.argv[1]
-s = open(path, encoding="utf-8").read()
-s = s.replace("Name=Zen\n", "Name=Zen Omarchy\n").replace("Vendor=Mozilla\n", "Vendor=Omarchy\n")
-open(path, "w", encoding="utf-8").write(s)
-PY
-
-# Omarchy routes links through omarchy-browser.desktop, so a browser's own
-# default check always sees omarchy-launch-browser and keeps prompting.
-# Match Omarchy's browser policy by disabling the check in the fork runtime.
-python3 - "$FORK/distribution/policies.json" <<'PY'
-import json, os, sys
-path = sys.argv[1]
-os.makedirs(os.path.dirname(path), exist_ok=True)
-try:
-    data = json.load(open(path, encoding="utf-8"))
-except FileNotFoundError:
-    data = {}
-data.setdefault("policies", {})["DontCheckDefaultBrowser"] = True
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2)
-    f.write("\n")
-PY
-
-# Fork defaults and branding live inside browser/omni.ja's firefox.js/brand.ftl,
-# so they are true fork defaults rather than a profile hack.
+staged="${FORK}.new"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/defaults/preferences" "$tmp/localization/en-US/branding" \
-  "$tmp/chrome/browser/content/browser"
-unzip -p "$FORK/browser/omni.ja" defaults/preferences/firefox.js \
-  > "$tmp/defaults/preferences/firefox.js"
-cat "$REPO/share/firefox-omarchy-prefs.js" >> "$tmp/defaults/preferences/firefox.js"
-cp "$REPO/share/brand.ftl" "$tmp/localization/en-US/branding/brand.ftl"
-unzip -p "$FORK/browser/omni.ja" chrome/browser/content/browser/browser.xhtml \
-  > "$tmp/chrome/browser/content/browser/browser.xhtml"
-python3 - "$tmp/chrome/browser/content/browser/browser.xhtml" <<'PY'
-import sys
-path = sys.argv[1]
-s = open(path, encoding="utf-8").read()
-needle = '<script src="chrome://browser/content/global-scripts.js"></script>'
-tags = [
-    '\n  <script src="chrome://browser/content/omarchy-theme.js"></script>',
-    '\n  <script src="chrome://browser/content/omarchy-shortcuts.js"></script>',
-]
-if any(tag not in s for tag in tags):
-    if needle not in s:
-        raise SystemExit("install.sh: browser.xhtml script anchor not found")
-    s = s.replace(needle, needle + "".join(tag for tag in tags if tag not in s), 1)
-    open(path, "w", encoding="utf-8").write(s)
-PY
-cp "$REPO/share/omarchy-theme.js" "$REPO/share/omarchy-shortcuts.js" \
-  "$tmp/chrome/browser/content/browser/"
-( cd "$tmp" && zip -q -r "$FORK/browser/omni.ja" \
-    defaults/preferences/firefox.js \
-    localization/en-US/branding/brand.ftl \
-    chrome/browser/content/browser/browser.xhtml \
-    chrome/browser/content/browser/omarchy-theme.js \
-    chrome/browser/content/browser/omarchy-shortcuts.js )
+cleanup() {
+  rm -rf "$tmp" "$staged"
+}
+trap cleanup EXIT
+rm -rf "$staged"
+cp -a "$ZEN_SOURCE" "$staged"
 
-# Let the -taskbar-tab handler see Taskbar Tabs that zen-omarchy-webapp adds
-# to the profile registry while the browser is already running.
-python3 "$REPO/packaging/patch-taskbar-tabs.py" "$FORK/omni.ja"
+# Build-time patching is shared with the package recipe so the home install and
+# the pacman package stay on the same runtime: fork prefs, branding, policies,
+# browser scripts, the web-app command palette actions and Taskbar Tab reload.
+mkdir -p "$tmp/src"
+cp -a "$REPO/share/." "$tmp/src/"
+cp "$REPO/packaging/policies.json" \
+  "$REPO/packaging/patch-command-palette.py" \
+  "$REPO/packaging/patch-taskbar-tabs.py" "$tmp/src/"
+bash "$REPO/packaging/patch-runtime.sh" "$staged" "$tmp/src"
+
+# Swap the finished runtime in place. Keep the previous tree until the swap
+# succeeds so a failed copy never leaves Zen Omarchy without a binary.
+old="${FORK}.old"
+rm -rf "$old"
+if [[ -e $FORK ]]; then
+  mv "$FORK" "$old"
+fi
+if ! mv "$staged" "$FORK"; then
+  [[ -e $old ]] && mv "$old" "$FORK"
+  echo "Could not install the new runtime at $FORK" >&2
+  exit 1
+fi
+rm -rf "$old"
 
 say "Installing launcher, theme engine, templates and live theme watcher"
 install -Dm755 "$REPO/bin/zen-omarchy" "$HOME/.local/bin/zen-omarchy"
 install -Dm755 "$REPO/bin/zen-omarchy-theme" "$HOME/.local/bin/zen-omarchy-theme"
 install -Dm755 "$REPO/bin/zen-omarchy-webapp" "$HOME/.local/bin/zen-omarchy-webapp"
+install -Dm755 "$REPO/bin/zen-omarchy-update" "$HOME/.local/bin/zen-omarchy-update"
 install -Dm644 "$REPO/share/zen-userchrome.css.tpl" "$HOME/.config/omarchy/themed/zen-userchrome.css.tpl"
 install -Dm644 "$REPO/share/zen-usercontent.css.tpl" "$HOME/.config/omarchy/themed/zen-usercontent.css.tpl"
 # Live theme updates are built into browser.xhtml; the theme-set hook only
@@ -185,6 +170,7 @@ cat <<EOF
 Zen Omarchy installed.
   runtime   $FORK
   launcher  $HOME/.local/bin/zen-omarchy
+  update    $HOME/.local/bin/zen-omarchy-update
   theme     $HOME/.config/omarchy/themed/zen-userchrome.css.tpl
   hook      $HOME/.config/omarchy/hooks/theme-set.d/zen-omarchy-theme
   hyprland  $HOME/.config/hypr/zen-omarchy.lua
@@ -192,4 +178,5 @@ Zen Omarchy installed.
 
 Keyboard: Ctrl+L command palette · Ctrl+T new tab · Ctrl+W close tab
 Restart Zen once to switch from the old binary to this fork runtime.
+Update later with: zen-omarchy-update   (or run install.sh --update)
 EOF

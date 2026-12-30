@@ -41,6 +41,7 @@ inputs=(
   "$state/colors.toml"
   "$state/shell.toml"
   "$HOME/.config/omarchy/shell.toml"
+  "$HOME/.config/fontconfig/fonts.conf"
   "$themed/zen-userchrome.css.tpl"
   "$themed/zen-usercontent.css.tpl"
   "$data_dir/zen-userchrome.css.tpl"
@@ -107,8 +108,18 @@ fi
 
 export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
 
-widevine_dir=/opt/WidevineCdm/firefox/gmp-widevinecdm/system-installed
-if [[ -d $widevine_dir ]]; then
+# Omarchy's fcitx5/ibus setup exports XMODIFIERS/INPUT_METHOD but some Wayland
+# sessions omit GTK_IM_MODULE. GTK3 reads it for the IM module, so default it
+# from the active input method without overriding a user value.
+if [[ -z ${GTK_IM_MODULE:-} ]]; then
+  case "${XMODIFIERS:-} ${INPUT_METHOD:-}" in
+    *fcitx*) export GTK_IM_MODULE=fcitx ;;
+    *ibus*) export GTK_IM_MODULE=ibus ;;
+  esac
+fi
+
+widevine_dir="${ZEN_OMARCHY_WIDEVINE_DIR:-/opt/WidevineCdm/firefox/gmp-widevinecdm/system-installed}"
+if [[ -f $widevine_dir/manifest.json && -e $widevine_dir/libwidevinecdm.so ]]; then
   case ":${MOZ_GMP_PATH:-}:" in
     *":$widevine_dir:"*) ;;
     *) export MOZ_GMP_PATH="${MOZ_GMP_PATH:+$MOZ_GMP_PATH:}$widevine_dir" ;;

@@ -1,0 +1,35 @@
+name: Validate
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell and Python syntax
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq zip unzip
+          bash -n install.sh bin/zen-omarchy bin/zen-omarchy-theme bin/zen-omarchy-webapp bin/zen-omarchy-update packaging/patch-runtime.sh packaging/stage.sh packaging/update-upstream-version.sh
+          python3 -m py_compile bin/zen-omarchy-theme bin/zen-omarchy-webapp packaging/patch-command-palette.py packaging/patch-taskbar-tabs.py
+      - name: Check browser scripts
+        run: |
+          node --check share/omarchy-theme.js
+          node --check share/omarchy-shortcuts.js
+          node --check share/omarchy-first-run.js
+          node --check share/omarchy-widevine.js
+      - name: Stage package recipe
+        run: |
+          packaging/stage.sh /tmp/zen-omarchy-bin
+          bash -n /tmp/zen-omarchy-bin/PKGBUILD
+          test -s /tmp/zen-omarchy-bin/patch-command-palette.py
+          test -s /tmp/zen-omarchy-bin/omarchy-first-run.js
+          test -s /tmp/zen-omarchy-bin/omarchy-widevine.js

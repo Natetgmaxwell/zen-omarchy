@@ -30,6 +30,11 @@ source=(
   'zen-usercontent.css.tpl'
   'omarchy-theme.js'
   'omarchy-shortcuts.js'
+  'omarchy-first-run.js'
+  'omarchy-widevine.js'
+  'omarchy-dialog.css'
+  'zen-omarchy-theme-parent.sys.mjs'
+  'zen-omarchy-theme-child.sys.mjs'
   'firefox-omarchy-prefs.js'
   'brand.ftl'
   'zen.desktop.in'
@@ -37,6 +42,7 @@ source=(
   'policies.json'
   'patch-runtime.sh'
   'patch-taskbar-tabs.py'
+  'patch-command-palette.py'
 )
 source_x86_64=("zen-browser-$pkgver-x86_64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$pkgver/zen.linux-x86_64.tar.xz")
 source_aarch64=("zen-browser-$pkgver-aarch64.tar.xz::https://github.com/zen-browser/desktop/releases/download/$pkgver/zen.linux-aarch64.tar.xz")

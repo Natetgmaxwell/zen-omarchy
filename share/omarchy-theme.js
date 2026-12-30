@@ -5,6 +5,45 @@
 // navigator.webdriver stays false.
 
 (() => {
+  const WINDOW_ACTOR = "ZenOmarchyTheme";
+  if (!Services.__omarchyZenActorRegistered) {
+    try {
+      ChromeUtils.registerWindowActor(WINDOW_ACTOR, {
+        parent: {
+          esModuleURI: "resource:///actors/ZenOmarchyThemeParent.sys.mjs",
+        },
+        child: {
+          esModuleURI: "resource:///actors/ZenOmarchyThemeChild.sys.mjs",
+          events: {
+            DOMDocElementInserted: {},
+            DOMContentLoaded: { capture: true },
+            pageshow: {},
+            load: { capture: true },
+          },
+        },
+        matches: [
+          "about:reader*",
+          "about:newtab*",
+          "about:home*",
+          "about:pdf*",
+          "about:neterror*",
+          "about:certerror*",
+          "about:blocked*",
+          "about:tabcrashed*",
+          "about:restartrequired*",
+          "about:sessionrestore*",
+          "resource://pdf.js/*",
+          "*://*/*",
+          "file:///*",
+        ],
+        remoteTypes: ["web", "file", "privilegedabout"],
+        safeForUntrustedWebProcess: true,
+        allFrames: false,
+      });
+    } catch (e) {}
+    Services.__omarchyZenActorRegistered = true;
+  }
+
   const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(
     Ci.nsIStyleSheetService
   );
@@ -24,6 +63,7 @@
     colors: `${themeDir}/colors.toml`,
     themeShell: `${themeDir}/shell.toml`,
     userShell: `${home}/.config/omarchy/shell.toml`,
+    fontsConf: `${home}/.config/fontconfig/fonts.conf`,
     userChromeTpl: `${home}/.config/omarchy/themed/zen-userchrome.css.tpl`,
     userContentTpl: `${home}/.config/omarchy/themed/zen-usercontent.css.tpl`,
     dataChromeTpl: `${dataDir}/zen-userchrome.css.tpl`,
@@ -81,6 +121,47 @@
     chromeText: null,
     contentText: null,
   };
+
+  // Content-process documents cannot see the parent process AGENT_SHEET.
+  // Extract the rules for each remote surface from the rendered template and
+  // hand them to the OmarchyTheme window actor, which injects them only into
+  // recognised browser-owned documents (never ordinary sites).
+  const REMOTE_BLOCKS = ["newtab", "reader", "error", "pdf"];
+  Services.__omarchyZenRemoteRev ||= 0;
+
+  function extractRemoteBlocks(css) {
+    const blocks = {};
+    for (const name of REMOTE_BLOCKS) {
+      const start = `/* omarchy-remote:${name}:start */`;
+      const end = `/* omarchy-remote:${name}:end */`;
+      const a = css.indexOf(start);
+      const b = css.indexOf(end);
+      blocks[name] =
+        a >= 0 && b > a ? css.slice(a + start.length, b).trim() : "";
+    }
+    return blocks;
+  }
+
+  function publishRemoteTheme(css) {
+    if (Services.__omarchyZenRemoteCss === css) {
+      return;
+    }
+    Services.__omarchyZenRemoteCss = css;
+    const theme = {
+      rev: ++Services.__omarchyZenRemoteRev,
+      blocks: extractRemoteBlocks(css),
+    };
+    try {
+      const mod = ChromeUtils.importESModule(
+        "resource:///actors/ZenOmarchyThemeParent.sys.mjs"
+      );
+      mod.setOmarchyTheme(theme);
+    } catch (e) {
+      // Window actor registration can lag during startup; the next refresh
+      // publishes again once the actor module is available.
+      Services.__omarchyZenRemoteCss = null;
+    }
+  }
   // The unwritten template tokens mean `omarchy-theme-set-templates` filled the
   // final theme folder but our theme-set hook has not finalized it yet. Wait
   // for the final CSS instead of loading a half-rendered sheet.
@@ -266,6 +347,9 @@
         const contentCss = await read(paths.content);
         if (contentCss !== null) {
           if (!UNRESOLVED.test(contentCss)) {
+            if (contentCss.trim()) {
+              publishRemoteTheme(contentCss);
+            }
             if (contentCss.trim() && contentCss !== seen.contentText) {
               const alreadyLoaded =
                 shared.contentText === contentCss &&

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Update a home-directory Zen Omarchy install. The pacman package updates with
+# Omarchy, so never overwrite a package install from here.
+set -euo pipefail
+
+if command -v pacman >/dev/null 2>&1 && pacman -Qq zen-omarchy-bin >/dev/null 2>&1; then
+  cat <<'EOF'
+Zen Omarchy is installed as the zen-omarchy-bin package.
+Update it with Omarchy:
+
+  omarchy update
+
+(or install the new package with: omarchy-pkg-add zen-omarchy-bin)
+EOF
+  exit 0
+fi
+
+if [[ -n ${ZEN_OMARCHY_REPO:-} && -f $ZEN_OMARCHY_REPO/install.sh ]]; then
+  exec bash "$ZEN_OMARCHY_REPO/install.sh" --update
+fi
+
+for cmd in curl tar; do
+  command -v "$cmd" >/dev/null || { echo "missing: $cmd" >&2; exit 1; }
+done
+
+ref="${ZEN_OMARCHY_REF:-master}"
+url="${ZEN_OMARCHY_ARCHIVE_URL:-https://github.com/Natetgmaxwell/zen-omarchy/archive/refs/heads/$ref.tar.gz}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+printf '==> Downloading Zen Omarchy (%s)\n' "$ref"
+curl -fsSL "$url" | tar -xz -C "$tmp"
+repo_dir="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+[[ -n $repo_dir ]] || { echo "Zen Omarchy download did not contain a source directory" >&2; exit 1; }
+bash "$repo_dir/install.sh" --update </dev/null
